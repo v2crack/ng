@@ -50,6 +50,14 @@
         <!-- Other colors -->
         <item name="colorPrimaryInverse">@color/md_theme_inversePrimary</item>
 
+        <!--
+            App-specific colours, driven by the dynamic-colour layer at runtime (see
+            DynamicColorHelper). The values here are the static palette used when the feature is off.
+        -->
+        <item name="appBackgroundColor">@color/md_theme_background_real_other</item>
+        <item name="appPanelColor">@color/md_theme_panel</item>
+        <item name="appCardColor">@color/md_theme_surface_real</item>
+
         <!-- Status bar and navigation bar - system bars -->
         <item name="android:statusBarColor">@color/md_theme_surface</item>
         <item name="android:navigationBarColor">@color/md_theme_surface</item>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Press feedback for the quick-action pills above the status bar.
+
+    The ripple is the root element, so it receives the touch hotspot directly and the wave travels
+    out from the exact point of the touch - which is what makes it obvious which chip was hit.
+
+    Under the ripple sits a flat highlight that is drawn only while the view is pressed. Ripples are
+    animations, and Android skips them entirely when the animator duration scale is 0 ("remove
+    animations" in accessibility settings), so without this layer those users would get no feedback
+    from the drawable at all.
+
+    Used as `android:foreground`, not as the background: the background of these pills is tinted at
+    runtime by DynamicColorHelper, and a RippleDrawable there would swallow that tint.
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/pill_press_ripple">
+
+    <!-- Clips the ripple to the pill outline instead of the full rectangle. -->
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/white" />
+            <corners android:radius="50dp" />
+        </shape>
+    </item>
+
+    <item>
+        <selector>
+            <item android:state_pressed="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/pill_press_overlay" />
+                    <corners android:radius="50dp" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@android:color/transparent" />
+                    <corners android:radius="50dp" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+
+</ripple>

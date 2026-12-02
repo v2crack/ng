@@ -4,4 +4,23 @@
     <style name="TabLayoutTextStyle" parent="TextAppearance.Design.Tab">
         <item name="textAllCaps">false</item>
     </style>
+
+    <!--
+        Colours the app paints itself, as opposed to the Material roles (colorSurface and friends).
+
+        Dynamic colours work by applying a theme overlay at runtime, which can only replace values
+        that are read *through the theme*. A layout that hard-codes @color/... would keep the static
+        palette no matter what the wallpaper looks like, so the two colours that carry the feature -
+        the app background and the chrome panels - are exposed as attributes that the runtime layer
+        can override.
+    -->
+
+    <!-- Fill behind the server list when no custom background picture is set. -->
+    <attr name="appBackgroundColor" format="color" />
+
+    <!-- Chrome panels: toolbar, tabs, bottom bar, navigation drawer. -->
+    <attr name="appPanelColor" format="color" />
+
+    <!-- Server cards in the list, which sit on top of the background. -->
+    <attr name="appCardColor" format="color" />
 </resources>

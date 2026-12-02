@@ -13,5 +13,13 @@ data class SubscriptionItem(
     var filter: String? = null,
     var allowInsecureUrl: Boolean = false,
     var userAgent: String? = null,
-    var isPermanent: Boolean = false  // <- ЭТУ СТРОКУ
+    var isPermanent: Boolean = false,  // <- ЭТУ СТРОКУ
+
+    // Amnezia Premium/Free gateway state. The original vpn:// key is stored in
+    // url; these fields keep the device identity stable across updates.
+    var amneziaPrivateKey: String? = null,
+    var amneziaPublicKey: String? = null,
+    var amneziaServiceType: String? = null,
+    var amneziaServiceProtocol: String? = null,
+    var amneziaUserCountryCode: String? = null,
 )

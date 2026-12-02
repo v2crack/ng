@@ -1,8 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="connection_stop_timeout">VPN stop was not confirmed. It may still be running; tap to retry or force-close the app.</string>
+    <string name="connection_start_timeout">VPN start was not confirmed. Check its status and try again.</string>
+    <string name="connection_test_batch_failed">Profile testing was interrupted. No profiles were deleted.</string>
+    <string name="bye_dpi_ping_unavailable">Connection test is unavailable for ByeDPI; test a website instead.</string>
+    <string name="bye_dpi_restart_unavailable">Stop ByeDPI before applying settings; then start it again.</string>
+    <string name="bye_dpi_title">ByeDPI</string>
+    <string name="bye_dpi_description">ByeDPI is a local DPI bypass, not an encrypted VPN: it does not hide your IP. DNS resolution and this app’s own traffic use the normal network. Domain-to-address mappings are stored privately on this device to keep cached addresses stable. UDP and QUIC are unavailable; IPv6 may bypass the tunnel when disabled. ByeByeDPI strategies are supported: a whole command can be pasted, and the program name, --ip and --port are dropped.</string>
+    <string name="bye_dpi_unavailable">ByeDPI requires Android 10 or later.</string>
+    <string name="bye_dpi_storage_error">Could not read or save strategies. Existing data was not overwritten.</string>
+    <string name="bye_dpi_empty">No strategies yet. Add one and select it.</string>
+    <string name="bye_dpi_add">Add strategy</string>
+    <string name="bye_dpi_edit">Edit</string>
+    <string name="bye_dpi_delete">Delete</string>
+    <string name="bye_dpi_confirm_delete">Delete strategy “%1$s”?</string>
+    <string name="bye_dpi_name">Strategy name</string>
+    <string name="bye_dpi_arguments">Arguments (no executable)</string>
+    <string name="bye_dpi_name_required">Enter a name</string>
+    <string name="bye_dpi_reserved">Option %1$s is reserved for the VPN engine.</string>
+    <string name="bye_dpi_invalid_arguments">Enter arguments without control characters, empty arguments or unclosed quotes (maximum 256 arguments / 8192 characters).</string>
     <string name="app_name" translatable="false">v2crackNG</string>
     <string name="app_widget_name">Switch</string>
     <string name="app_tile_name">Switch</string>
+    <string name="quick_settings_tile_label" translatable="false">v2crackNG</string>
     <string name="app_tile_first_use">First use of this feature, please use the app to add server</string>
     <string name="navigation_drawer_open">Open navigation drawer</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>
@@ -17,6 +37,8 @@
     <string name="toast_permission_denied_notification">Unable to obtain the notification permission</string>
     <string name="notification_action_more">Click for more</string>
     <string name="toast_services_start">Start Services</string>
+    <string name="toast_awg_requires_vpn_mode">AmneziaWG only works in VPN mode</string>
+    <string name="server_lab_awg_obfuscation">AmneziaWG obfuscation (junk packets / headers)</string>
     <string name="toast_services_stop">Stop Services</string>
     <string name="toast_services_success">Start Services Success</string>
     <string name="toast_services_failure">Start Services Failure</string>
@@ -39,6 +61,12 @@
     <string name="menu_item_import_config_manually_trojan">Add [Trojan]</string>
     <string name="menu_item_import_config_manually_wireguard">Add [Wireguard]</string>
     <string name="menu_item_import_config_manually_hysteria2">Add [Hysteria2]</string>
+    <string name="menu_item_import_config_manually_amneziawg">Add [AmneziaWG]</string>
+    <string name="menu_item_import_amnezia_key">Add [Amnezia subscription]</string>
+    <string name="menu_item_import_amnezia_key_hint">vpn:// key or subscription URL</string>
+    <string name="menu_item_import_config_manually_ssh">Add [SSH proxy]</string>
+    <string name="menu_item_import_config_manually_warp">Add [Cloudflare WARP]</string>
+    <string name="menu_item_import_config_manually_qwdtt">Add [qWDTT]</string>
     <string name="del_config_comfirm">Confirm delete ?</string>
     <string name="del_invalid_config_comfirm">Please test before deleting! Confirm delete ?</string>
     <string name="server_lab_remarks">remarks</string>
@@ -91,8 +119,11 @@
     <string name="server_lab_local_mtu">Mtu(optional, default 1420)</string>
     <string name="toast_success">Success</string>
     <string name="toast_failure">Failure</string>
+    <string name="toast_amnezia_no_ping">Amnezia does not provide ping in the official client</string>
+    <string name="toast_amnezia_premium_key">Could not fetch an Amnezia gateway config. Check the key, subscription expiry and internet connection.</string>
     <string name="toast_none_data">There is nothing</string>
     <string name="toast_incorrect_protocol">Incorrect protocol</string>
+    <string name="toast_protocol_not_supported">This protocol is not supported by the Xray core</string>
     <string name="toast_decoding_failed">Decoding failed</string>
     <string name="title_file_chooser">Select a config</string>
     <string name="toast_require_file_manager">Please install a File Manager.</string>
@@ -215,6 +246,44 @@
 
     <string name="title_pref_ip_api_url">Current connection info test url</string>
     <string name="summary_pref_ip_api_url">Url</string>
+    <string name="title_pref_geo_api_url">Geo lookup API (country by IP)</string>
+    <string name="summary_pref_geo_api_url">URL template, {ip} is replaced by the target. Supports JSON APIs and cloudflare trace.</string>
+    <string name="title_pref_geo_api_pick">Choose a known geo API</string>
+    <string name="summary_pref_geo_api_pick">Ready-made JSON services and Cloudflare trace</string>
+    <string name="title_pref_geo_api_test">Test geo API</string>
+    <string name="summary_pref_geo_api_test">Look up 1.1.1.1 and show the detected country</string>
+    <string name="title_card_settings">VPN cards</string>
+    <string name="title_card_text_size">Card text size</string>
+    <string name="title_pref_profile_title_text_size">Profile title text size</string>
+    <string name="summary_pref_profile_title_text_size">Font size of the server name (%d sp)</string>
+    <string name="title_pref_profile_details_text_size">Details and ping text size</string>
+    <string name="summary_pref_profile_details_text_size">Font size of type, address, country, and ping (%d sp)</string>
+    <string name="title_pref_profile_card_height">Card height</string>
+    <string name="summary_pref_profile_card_height">Vertical card size (%d dp)</string>
+    <string name="title_manage_buttons">Card buttons and menu</string>
+    <string name="summary_manage_buttons">Show or hide buttons on VPN cards and menu items</string>
+    <string name="manage_profile_buttons">Buttons on VPN cards</string>
+    <string name="btn_show_all_buttons">Show all buttons</string>
+    <string name="btn_hide_all_buttons">Hide all buttons</string>
+    <string name="manage_menu_items">Three-dot menu items</string>
+    <string name="title_check_locations">Check locations</string>
+    <string name="title_resolve_ip">Resolve domains to IP</string>
+    <string name="message_resolve_ip">Resolve the domain of every profile in this group and write the IP into the config?</string>
+    <string name="title_multi_whois">Multi-whois</string>
+    <string name="title_multi_whois_done">Whois results (%1$d)</string>
+    <string name="title_whois">Whois</string>
+    <string name="search_hint">Name, address, link parameter or cached whois…</string>
+    <string name="toast_checking_locations">Checking locations for %1$d profiles…</string>
+    <string name="toast_resolve_ip_done">Resolved and replaced: %1$d</string>
+    <string name="toast_geo_api_client_only">This API can only detect your own IP. Per-profile lookup uses the built-in service.</string>
+    <string name="toast_geo_testing">Checking geo API…</string>
+    <string name="toast_geo_test_ok">Geo API: %1$s — %2$s</string>
+    <string name="toast_geo_test_failed">Geo API did not return a country</string>
+    <string name="toast_no_profiles">There are no profiles here</string>
+    <string name="toast_no_domains">No domains to resolve — all profiles already use IP addresses</string>
+    <string name="toast_geo_done">Locations checked: %1$d, failed: %2$d</string>
+    <string name="toast_whois_cached">Cached whois</string>
+    <string name="action_refresh">Refresh</string>
 
     <string name="title_pref_proxy_sharing_enabled">Allow connections from the LAN</string>
     <string name="summary_pref_proxy_sharing_enabled">Other devices can connect to proxy by your IP address through local proxy. Only enable in trusted networks to avoid unauthorized connections</string>
@@ -268,6 +337,11 @@
     <string name="summary_pref_auto_update_subscription">Update your subscriptions automatically at set intervals in the background. Depending on the device, this feature may not always work</string>
     <string name="title_pref_auto_update_interval">Auto Update Interval (Minutes, Min value 15)</string>
 
+    <string name="title_pref_ping_on_startup">Ping on startup</string>
+    <string name="summary_pref_ping_on_startup">Ping every profile when the app opens. Works without a VPN connection</string>
+    <string name="title_pref_update_sub_on_startup">Update subscriptions on startup</string>
+    <string name="summary_pref_update_sub_on_startup">Refresh every subscription when the app opens</string>
+
     <string name="title_core_loglevel">Log Level</string>
     <string name="title_outbound_domain_resolve_method">Outbound domain pre-resolve method</string>
     <string name="title_mode">Mode</string>
@@ -290,7 +364,8 @@
     <string name="title_export_all">Export configs to clipboard</string>
     <string name="title_sub_setting">Subscription group setting</string>
     <string name="sub_setting_remarks">remarks</string>
-    <string name="sub_setting_url">Optional URL</string>
+    <string name="sub_setting_url">Optional URL or Amnezia vpn:// key</string>
+    <string name="sub_setting_amnezia_key">Amnezia subscription key (vpn://)</string>
     <string name="sub_setting_user_agent">User Agent</string>
     <string name="sub_setting_filter">Remarks regular filter</string>
     <string name="sub_setting_enable">Enable update</string>
@@ -351,12 +426,13 @@
     <string name="connection_test_pending">Check Connectivity</string>
     <string name="connection_test_testing">Testing…</string>
     <string name="connection_test_testing_count">Testing %d configs…</string>
-    <string name="connection_test_available">Success: Connection took %dms</string>
+    <string name="connection_test_available">Ping: %d ms</string>
     <string name="connection_test_error">Fail to detect internet connection: %s</string>
     <string name="connection_test_fail">Internet Unavailable</string>
     <string name="connection_test_error_status_code">Error code: #%d</string>
     <string name="connection_connected">Connected, tap to check connection</string>
-    <string name="connection_not_connected">Not connected</string>
+    <string name="connection_not_connected">Disconnected</string>
+    <string name="connection_test_requires_vpn">Connect to a server first to test real ping</string>
     <string name="connection_runing_task_left">Number of running test tasks: %s</string>
 
     <string name="import_subscription_success">Subscription imported Successfully</string>
@@ -452,4 +528,47 @@
         <item>WebDAV</item>
     </string-array>
 
+
+    <string name="prime_tab">Prime</string>
+    <string name="prime_heading">Get Prime</string>
+    <string name="prime_description">Discover the Prime subscription in our Telegram channel.</string>
+    <string name="prime_button">Buy subscription</string>
+    <string name="prime_hint">Opens the v2crackNG Telegram channel</string>
+    <string name="prime_price">75 ₽ / month</string>
+    <string name="prime_old_price">90 ₽ / month</string>
+    <string name="subscription_update_in_progress">Updating subscription…</string>
+    <string name="welcome_title">Welcome to v2crackNG</string>
+    <string name="welcome_language_desc">Let’s make the app feel like yours. Choose a language to begin.</string>
+    <string name="welcome_system">System default</string>
+    <string name="welcome_layout_title">Make it comfortable</string>
+    <string name="welcome_layout_desc">Choose a font and how profiles appear. You can change these later.</string>
+    <string name="welcome_font">FONT</string>
+    <string name="welcome_font_sample">Your profiles, your way</string>
+    <string name="welcome_columns">PROFILE LAYOUT</string>
+    <string name="welcome_two_columns">Two columns</string>
+    <string name="welcome_one_column">One column</string>
+    <string name="welcome_compact">More profiles on screen</string>
+    <string name="welcome_roomy">More space for details</string>
+    <string name="welcome_themes_title">Choose your atmosphere</string>
+    <string name="welcome_themes_desc">Each theme includes a wallpaper and matching card settings.</string>
+    <string name="welcome_theme_classic">Classic · no wallpaper</string>
+    <string name="welcome_theme_forest">Misty forest</string>
+    <string name="welcome_theme_sunset">Mountain sunset</string>
+    <string name="welcome_theme_anime">Anime twilight</string>
+    <string name="welcome_next">Continue</string>
+    <string name="welcome_finish">Done</string>
+    <string name="welcome_back">Back</string>
+    <string name="welcome_theme_settings">Ready-made themes</string>
+    <string name="welcome_theme_settings_summary">Choose a wallpaper and card style</string>
+    <string name="profile_favorite">Favorite</string>
+    <string name="profile_test_remaining">Profiles left to check: %d</string>
+    <string name="byedpi_split_title">ByeDPI with Xray VPN</string>
+    <string name="byedpi_split_summary">Selected domains use ByeDPI and expose your regular IP address. Other traffic follows your VPN profile. Uses the selected ByeDPI strategy and applies when you reconnect.</string>
+    <string name="byedpi_split_domains">Domains for ByeDPI</string>
+    <string name="byedpi_split_domains_help">Separate domain names with commas or spaces. Subdomains are included.</string>
+    <string name="byedpi_split_invalid">Enter domain names without URLs or ports.</string>
+    <string name="byedpi_split_regex">Domain regex (advanced)</string>
+    <string name="byedpi_split_regex_help">Enter one RE2 pattern per line. Example: (^|[.])googlevideo[.]com$</string>
+    <string name="byedpi_split_regex_invalid">Invalid RE2 pattern. Lookarounds and backreferences are unsupported.</string>
+    <string name="byedpi_split_empty">Keep at least one domain or regex.</string>
 </resources>

@@ -264,6 +264,11 @@
     <string name="summary_pref_auto_update_subscription">اشتراکا خوتۉ ن و تۉر خوتکار وا فاسله زمۊوی من پس زمینه ورۊ کۊنین. ای ویژیی من پوی دسگایل گاشڌ همیشه کار نکونه</string>
     <string name="title_pref_auto_update_interval">فاسله ورۊ کردن خوتکار (اقلن وا 15 دؽقه بۊ)</string>
 
+    <string name="title_pref_ping_on_startup">پینگ من وخت ره وندن</string>
+    <string name="summary_pref_ping_on_startup">من وخت وا کردن اپلیکیشن، همی کانفیگا پینگ وابن (بی اتصال VPN کار کونه)</string>
+    <string name="title_pref_update_sub_on_startup">ورۊ کردن خوتکار من وخت ره وندن</string>
+    <string name="summary_pref_update_sub_on_startup">من وخت وا کردن اپلیکیشن، همی اشتراکا ورۊ وابن</string>
+
     <string name="title_core_loglevel">سئت گوزارشا</string>
     <string name="title_outbound_domain_resolve_method">بارت پؽش هل دامنه دری</string>
     <string name="title_mode">هالت</string>

@@ -13,7 +13,6 @@ import kotlinx.coroutines.isActive
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.UnknownHostException
 
 object SpeedtestManager {
 
@@ -67,27 +66,19 @@ suspend fun getServerCountryInfo(serverAddress: String): String? {
      * @return The connection time in milliseconds, or -1 if the connection failed.
      */
     fun socketConnectTime(url: String, port: Int): Long {
-        try {
-            val socket = Socket()
-            synchronized(this) {
-                tcpTestingSockets.add(socket)
-            }
-            val start = System.currentTimeMillis()
+        val socket = Socket()
+        synchronized(this) { tcpTestingSockets.add(socket) }
+        return try {
+            val start = SystemClock.elapsedRealtime()
             socket.connect(InetSocketAddress(url, port), 3000)
-            val time = System.currentTimeMillis() - start
-            synchronized(this) {
-                tcpTestingSockets.remove(socket)
-            }
-            socket.close()
-            return time
-        } catch (e: UnknownHostException) {
-            LogUtil.e(AppConfig.TAG, "Unknown host: $url", e)
-        } catch (e: IOException) {
-            LogUtil.e(AppConfig.TAG, "socketConnectTime IOException: $e")
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to establish socket connection to $url:$port", e)
+            (SystemClock.elapsedRealtime() - start).coerceAtLeast(1L)
+        } catch (_: Exception) {
+            // A failed probe is expected; avoid logging endpoints from subscriptions.
+            -1L
+        } finally {
+            synchronized(this) { tcpTestingSockets.remove(socket) }
+            try { socket.close() } catch (_: IOException) { }
         }
-        return -1
     }
 
     /**
@@ -96,7 +87,7 @@ suspend fun getServerCountryInfo(serverAddress: String): String? {
     fun closeAllTcpSockets() {
         synchronized(this) {
             tcpTestingSockets.forEach {
-                it?.close()
+                try { it?.close() } catch (_: IOException) { }
             }
             tcpTestingSockets.clear()
         }

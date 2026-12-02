@@ -33,10 +33,10 @@ object NotificationManager {
     private const val NOTIFICATION_ICON_THRESHOLD = 3000
     private const val QUERY_INTERVAL_MS = 3000L
 
-    private var lastQueryTime = 0L
     private var mBuilder: NotificationCompat.Builder? = null
     private var speedNotificationJob: Job? = null
     private var mNotificationManager: NotificationManager? = null
+    private var speedGeneration = 0L
 
     /**
      * Starts the speed notification.
@@ -44,15 +44,27 @@ object NotificationManager {
      */
     fun startSpeedNotification(currentConfig: ProfileItem?) {
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) return
-        if (speedNotificationJob != null || V2RayServiceManager.isRunning() == false) return
+        if (!V2RayServiceManager.isRunning()) return
+        val isAwg = V2RayServiceManager.isAwgRunning()
+        startSpeedNotificationLocked(currentConfig, isAwg)
+    }
 
+    @Synchronized
+    private fun startSpeedNotificationLocked(currentConfig: ProfileItem?, isAwg: Boolean) {
+        if (speedNotificationJob != null || mBuilder == null) return
+        // The AWG engine reports a single aggregate counter instead of per-outbound tags.
         var lastZeroSpeed = false
-        val outboundTags = currentConfig?.getAllOutboundTags()
-        outboundTags?.remove(AppConfig.TAG_DIRECT)
+        val outboundTags = if (isAwg) {
+            mutableListOf(AppConfig.TAG_AWG)
+        } else {
+            currentConfig?.getAllOutboundTags()?.apply { remove(AppConfig.TAG_DIRECT) }
+        }
 
+        val generation = ++speedGeneration
         speedNotificationJob = CoroutineScope(Dispatchers.IO).launch {
+            var lastQueryTime = android.os.SystemClock.elapsedRealtime()
             while (isActive) {
-                val queryTime = System.currentTimeMillis()
+                val queryTime = android.os.SystemClock.elapsedRealtime()
                 val sinceLastQueryIn = (queryTime - lastQueryTime)
 
                 // If the query interval is too short, skip this round to avoid excessive CPU usage
@@ -67,14 +79,31 @@ object NotificationManager {
                 var proxyTotal = 0L
                 val text = StringBuilder()
                 outboundTags?.forEach {
+                    if (!isActive) return@launch
                     val up = V2RayServiceManager.queryStats(it, AppConfig.UPLINK)
+                    if (!isActive) return@launch
                     val down = V2RayServiceManager.queryStats(it, AppConfig.DOWNLINK)
                     if (up + down > 0) {
                         appendSpeedString(text, it, up / sinceLastQueryInSeconds, down / sinceLastQueryInSeconds)
                         proxyTotal += up + down
                     }
                 }
+                if (isAwg) {
+                    val zeroSpeed = proxyTotal == 0L
+                    if (!zeroSpeed || !lastZeroSpeed) {
+                        if (proxyTotal == 0L) {
+                            appendSpeedString(text, AppConfig.TAG_AWG, 0.0, 0.0)
+                        }
+                        updateSpeedNotification(generation, text.toString(), proxyTotal, 0)
+                    }
+                    lastZeroSpeed = zeroSpeed
+                    lastQueryTime = queryTime
+                    delay(QUERY_INTERVAL_MS)
+                    continue
+                }
+                if (!isActive) return@launch
                 val directUplink = V2RayServiceManager.queryStats(AppConfig.TAG_DIRECT, AppConfig.UPLINK)
+                if (!isActive) return@launch
                 val directDownlink = V2RayServiceManager.queryStats(AppConfig.TAG_DIRECT, AppConfig.DOWNLINK)
                 val zeroSpeed = proxyTotal == 0L && directUplink == 0L && directDownlink == 0L
                 if (!zeroSpeed || !lastZeroSpeed) {
@@ -85,7 +114,7 @@ object NotificationManager {
                         text, AppConfig.TAG_DIRECT, directUplink / sinceLastQueryInSeconds,
                         directDownlink / sinceLastQueryInSeconds
                     )
-                    updateNotification(text.toString(), proxyTotal, directDownlink + directUplink)
+                    updateSpeedNotification(generation, text.toString(), proxyTotal, directDownlink + directUplink)
                 }
                 lastZeroSpeed = zeroSpeed
                 lastQueryTime = queryTime
@@ -98,11 +127,9 @@ object NotificationManager {
      * Shows the notification.
      * @param currentConfig The current profile configuration.
      */
+    @Synchronized
     fun showNotification(currentConfig: ProfileItem?) {
         val service = getService() ?: return
-
-        // Reset last query time to avoid querying stats too soon after showing the notification
-        lastQueryTime = System.currentTimeMillis()
 
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
@@ -155,22 +182,26 @@ object NotificationManager {
     /**
      * Cancels the notification.
      */
+    @Synchronized
     fun cancelNotification() {
-        val service = getService() ?: return
-        service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
-
-        mBuilder = null
+        // Cancellation does not interrupt a native stats query. Invalidate it before
+        // removing the notification so an old query cannot recreate or alter it.
+        speedGeneration++
         speedNotificationJob?.cancel()
         speedNotificationJob = null
+        mBuilder = null
         mNotificationManager = null
+        getService()?.stopForeground(Service.STOP_FOREGROUND_REMOVE)
     }
 
     /**
      * Stops the speed notification.
      * @param currentConfig The current profile configuration.
      */
+    @Synchronized
     fun stopSpeedNotification(currentConfig: ProfileItem?) {
         speedNotificationJob?.let {
+            speedGeneration++
             it.cancel()
             speedNotificationJob = null
             updateNotification(currentConfig?.remarks, 0, 0)
@@ -202,6 +233,13 @@ object NotificationManager {
      * @param proxyTraffic The proxy traffic.
      * @param directTraffic The direct traffic.
      */
+    @Synchronized
+    private fun updateSpeedNotification(generation: Long, contentText: String?, proxyTraffic: Long, directTraffic: Long) {
+        if (generation != speedGeneration) return
+        updateNotification(contentText, proxyTraffic, directTraffic)
+    }
+
+    // Call only while holding this object's monitor.
     private fun updateNotification(contentText: String?, proxyTraffic: Long, directTraffic: Long) {
         if (mBuilder != null) {
             if (proxyTraffic < NOTIFICATION_ICON_THRESHOLD && directTraffic < NOTIFICATION_ICON_THRESHOLD) {

@@ -28,6 +28,8 @@ object AppFontHelper {
     private const val CUSTOM_FONT_DIR = "fonts"
     private const val CUSTOM_FONT_FILE = "user_custom_font"
 
+    private val originalSystemTypeface = Typeface.create("sans-serif", Typeface.NORMAL)
+
     @Volatile
     private var appliedToken: String? = null
 
@@ -61,6 +63,7 @@ object AppFontHelper {
         val typeface = resolveTypeface(context, key, customPath) ?: run {
             // System font: leave platform defaults alone
             if (key == FONT_SYSTEM) {
+                replaceDefaultTypefaces(originalSystemTypeface)
                 appliedToken = token
             }
             return

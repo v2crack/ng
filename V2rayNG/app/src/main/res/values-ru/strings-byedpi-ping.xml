@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bye_dpi_ping_choose_site">Выберите сайт для проверки</string>
+    <string name="bye_dpi_ping_add_site">Добавить свой сайт</string>
+    <string name="bye_dpi_ping_site_hint">Домен, например example.com</string>
+    <string name="bye_dpi_ping_invalid_site">Введите корректное доменное имя</string>
+    <string name="bye_dpi_ping_running">Проверка %1$d из %2$d…</string>
+    <string name="bye_dpi_ping_target">Проверка стратегий через %1$s</string>
+    <string name="bye_dpi_ping_result_ok">%1$d мс</string>
+    <string name="bye_dpi_ping_fail_timeout">Таймаут</string>
+    <string name="bye_dpi_ping_fail_tls">TLS блокируется</string>
+    <string name="bye_dpi_ping_fail_socks">Нет соединения</string>
+    <string name="bye_dpi_ping_fail_domain">Домен отклонён</string>
+    <string name="bye_dpi_ping_fail_list">Неизвестный список</string>
+    <string name="bye_dpi_ping_fail_host">Неверный сайт</string>
+    <string name="bye_dpi_ping_fail_start">Не запустилась</string>
+    <string name="bye_dpi_ping_fail_vpn">Отключите VPN</string>
+    <string name="bye_dpi_ping_fail_busy">Занято</string>
+    <string name="bye_dpi_ping_fail_unavailable">Недоступно</string>
+    <string name="bye_dpi_ping_fail_internal">Ошибка</string>
+    <string name="bye_dpi_ping_no_strategies">Нет стратегий для проверки</string>
+    <string name="bye_dpi_ping_need_network">Нет подключения к сети</string>
+    <string name="bye_dpi_ping_done">Готово: %1$d из %2$d</string>
+</resources>

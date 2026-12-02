@@ -1,85 +1,98 @@
 package com.v2ray.ang.service
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.dto.TestServiceEvent
 import com.v2ray.ang.handler.SettingsManager
-import com.v2ray.ang.handler.V2RayNativeManager
-import com.v2ray.ang.handler.V2rayConfigManager
 import com.v2ray.ang.util.MessageUtil
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Worker that runs a batch of real-ping tests independently.
- * Each batch owns its own CoroutineScope/dispatcher and can be cancelled separately.
- */
+/** A bounded worker queue, not one coroutine (and queued native call) per profile. */
 class RealPingWorkerService(
     private val context: Context,
-    private val guids: List<String>,
+    guids: List<String>,
+    private val requestId: String = "",
     private val onFinish: (status: String) -> Unit = {}
 ) {
-    private val job = SupervisorJob()
-    private val threadCount = SettingsManager.getPingThreads()
+    private val guids = guids.distinct()
+    // Each worker owns one native process; queue only as many as there are slots.
+    private val threadCount = SettingsManager.getPingThreads().coerceIn(1, PingProbeClient.maxConcurrentProbes)
     private val dispatcher = Executors.newFixedThreadPool(threadCount).asCoroutineDispatcher()
-    private val scope = CoroutineScope(job + dispatcher + CoroutineName("RealPingBatchWorker"))
-
-    private val runningCount = AtomicInteger(0)
-    private val totalCount = AtomicInteger(0)
-
-    fun start() {
-        val jobs = guids.map { guid ->
-            totalCount.incrementAndGet()
-            scope.launch {
-                runningCount.incrementAndGet()
-                try {
-                    val result = startRealPing(guid)
-                    MessageUtil.sendMsg2UI(context, AppConfig.MSG_MEASURE_CONFIG_SUCCESS, Pair(guid, result))
-                } finally {
-                    val count = totalCount.decrementAndGet()
-                    val left = runningCount.decrementAndGet()
-                    MessageUtil.sendMsg2UI(context, AppConfig.MSG_MEASURE_CONFIG_NOTIFY, "$left / $count")
+    private val next = AtomicInteger(0)
+    private val remaining = AtomicInteger(this.guids.size)
+    private val progressLock = Any()
+    private var startedAt = 0L
+    @Volatile private var failed = false
+    private val job: Job = CoroutineScope(Dispatchers.Main.immediate).launch(start = CoroutineStart.LAZY) {
+        startedAt = SystemClock.elapsedRealtime()
+        Log.i(AppConfig.TAG, "RealPing batch started count=${this@RealPingWorkerService.guids.size} workers=$threadCount")
+        try {
+        withContext(dispatcher) {
+            coroutineScope {
+                repeat(minOf(threadCount, this@RealPingWorkerService.guids.size)) {
+                    launch {
+                        PingProbeClient.withSlot(context) { measure ->
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val index = next.getAndIncrement()
+                            if (index >= this@RealPingWorkerService.guids.size) break
+                            val guid = this@RealPingWorkerService.guids[index]
+                            val result = try {
+                                measure(guid)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: PingInfrastructureException) {
+                                throw e
+                            } catch (e: Exception) {
+                                throw PingInfrastructureException("Probe infrastructure failed")
+                            }
+                            currentCoroutineContext().ensureActive()
+                            // Keep progress monotonically decreasing even if workers finish together.
+                            synchronized(progressLock) {
+                                MessageUtil.sendMsg2UI(context, AppConfig.MSG_MEASURE_CONFIG_SUCCESS,
+                                    TestServiceEvent(requestId, guid = guid, delay = result))
+                                MessageUtil.sendMsg2UI(context, AppConfig.MSG_MEASURE_CONFIG_NOTIFY,
+                                    TestServiceEvent(requestId, remaining = remaining.decrementAndGet()))
+                            }
+                        }
+                        }
+                    }
                 }
             }
         }
-
-        scope.launch {
-            try {
-                joinAll(*jobs.toTypedArray())
-                onFinish("0")
-            } catch (_: CancellationException) {
-                onFinish("-1")
-            } finally {
-                close()
-            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+            Log.w(AppConfig.TAG, "RealPing batch failed: ${e.javaClass.simpleName}")
         }
-    }
-
-    fun cancel() {
-        job.cancel()
-    }
-
-    private fun close() {
-        try {
+    }.also { batch ->
+        // Completion handlers also run if cancellation happens before the lazy body starts.
+        batch.invokeOnCompletion { cause ->
             dispatcher.close()
-        } catch (_: Throwable) {
-            // ignore
+            if (startedAt != 0L) {
+                Log.i(AppConfig.TAG, "RealPing batch finished completed=${this.guids.size - remaining.get()} total=${this.guids.size} elapsedMs=${SystemClock.elapsedRealtime() - startedAt} cancelled=${cause != null}")
+            }
+            onFinish(if (cause == null && !failed) "0" else "-1")
         }
     }
 
-    private fun startRealPing(guid: String): Long {
-        val retFailure = -1L
-        val configResult = V2rayConfigManager.getV2rayConfig4Speedtest(context, guid)
-        if (!configResult.status) {
-            return retFailure
-        }
-        return V2RayNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl())
-    }
+    fun start() { job.start() }
+    fun cancel() { job.cancel() }
+    suspend fun join() { job.join() }
+
 }
-

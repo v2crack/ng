@@ -16,7 +16,9 @@ class TProxyService(
     private val context: Context,
     private val vpnInterface: ParcelFileDescriptor,
     private val isRunningProvider: () -> Boolean,
-    private val restartCallback: () -> Unit
+    private val restartCallback: () -> Unit,
+    private val socksPortOverride: Int? = null,
+    private val useSocksAuthentication: Boolean = true
 ) : Tun2SocksControl {
     companion object {
         @JvmStatic
@@ -47,20 +49,21 @@ class TProxyService(
             writeText(configContent)
         }
 //        LogUtil.i(AppConfig.TAG, "Config file created: ${configFile.absolutePath}")
-        LogUtil.d(AppConfig.TAG, "HevSocks5Tunnel Config content:\n$configContent")
+        LogUtil.d(AppConfig.TAG, "Starting HevSocks5Tunnel on the configured local SOCKS listener")
 
         try {
 //            LogUtil.i(AppConfig.TAG, "TProxyStartService...")
             TProxyStartService(configFile.absolutePath, vpnInterface.fd)
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "HevSocks5Tunnel exception: ${e.message}")
+            LogUtil.e(AppConfig.TAG, "HevSocks5Tunnel failed to start", e)
+            throw e
         }
     }
 
     private fun buildConfig(): String {
-        val socksPort = SettingsManager.getSocksPort()
-        val socksUsername = SettingsManager.getSocksUsername()
-        val socksPassword = SettingsManager.getSocksPassword()
+        val socksPort = socksPortOverride ?: SettingsManager.getSocksPort()
+        val socksUsername = if (useSocksAuthentication) SettingsManager.getSocksUsername() else null
+        val socksPassword = if (useSocksAuthentication) SettingsManager.getSocksPassword() else null
         val vpnConfig = SettingsManager.getCurrentVpnInterfaceAddressConfig()
         val escapedSocksUsername = socksUsername?.replace("'", "''")
         val escapedSocksPassword = socksPassword?.replace("'", "''")
@@ -102,10 +105,14 @@ class TProxyService(
      */
     override fun stopTun2Socks() {
         try {
-            LogUtil.i(AppConfig.TAG, "TProxyStopService...")
-            TProxyStopService()
+            stopTun2SocksChecked()
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to stop hev-socks5-tunnel", e)
         }
+    }
+
+    internal fun stopTun2SocksChecked() {
+        LogUtil.i(AppConfig.TAG, "TProxyStopService...")
+        TProxyStopService()
     }
 }

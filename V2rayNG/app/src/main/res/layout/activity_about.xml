@@ -15,6 +15,24 @@
             android:gravity="top"
             android:orientation="vertical">
 
+            <!-- Rounded square with the looping blur clip. It sits above the links on purpose. -->
+            <FrameLayout
+                android:layout_width="@dimen/about_video_size"
+                android:layout_height="@dimen/about_video_size"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="@dimen/padding_spacing_dp16"
+                android:layout_marginBottom="@dimen/padding_spacing_dp8"
+                android:background="@drawable/bg_about_video"
+                android:clipToOutline="true">
+
+                <VideoView
+                    android:id="@+id/vv_about"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no" />
+            </FrameLayout>
+
             <LinearLayout
                 android:id="@+id/layout_soure_ccode"
                 android:layout_width="match_parent"

@@ -17,13 +17,17 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.fmt.AmneziaWgFmt
 import com.v2ray.ang.fmt.HttpFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
+import com.v2ray.ang.fmt.QwdttFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
+import com.v2ray.ang.fmt.SshFmt
 import com.v2ray.ang.fmt.TrojanFmt
 import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
+import com.v2ray.ang.fmt.WarpFmt
 import com.v2ray.ang.fmt.WireguardFmt
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
@@ -95,7 +99,23 @@ object V2rayConfigManager {
         val raw = MmkvManager.decodeServerRaw(guid) ?: return ConfigResult(false)
         val result = ConfigResult(true, guid, raw)
         if (!needTun()) {
-            return result
+            // In HEV mode Xray is not given a TUN inbound, but HEV still talks
+            // to the core through a local SOCKS listener. Point the custom
+            // config's SOCKS inbound at our runtime port/credentials.
+            if (!SettingsManager.isUsingHevTun()) return result
+            val json = JsonUtil.parseString(raw) ?: return result
+            val adapted = try {
+                CustomConfigHevAdapter.adapt(
+                    json,
+                    SettingsManager.getSocksPort(),
+                    SettingsManager.getSocksUsername(),
+                    SettingsManager.getSocksPassword()
+                )
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to adapt custom config for HEV", e)
+                return result
+            }
+            return ConfigResult(true, guid, JsonUtil.toJsonPretty(adapted) ?: raw)
         }
 
         // check if tun inbound exists
@@ -223,7 +243,7 @@ object V2rayConfigManager {
 
         getDns(v2rayConfig)
 
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED) == true) {
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED)) {
             getCustomLocalDns(v2rayConfig)
         }
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) {
@@ -244,7 +264,7 @@ object V2rayConfigManager {
 
     private fun getV2rayMultipleConfig(context: Context, config: ProfileItem, configList: List<ProfileItem>): V2rayConfig? {
         val validConfigs = configList.asSequence().filter { it.server.isNotNullEmpty() }
-            .filter { !Utils.isPureIpAddress(it.server!!) || Utils.isValidUrl(it.server!!) }
+            .filter { Utils.isPureIpAddress(it.server!!) || Utils.isValidUrl(it.server!!) }
             .filter { it.configType != EConfigType.CUSTOM }
             .filter { it.configType != EConfigType.POLICYGROUP }
             .toList()
@@ -543,18 +563,13 @@ object V2rayConfigManager {
 
             val rule = JsonUtil.fromJson(JsonUtil.toJson(item), RulesBean::class.java) ?: return
 
-            // Replace specific geoip rules with ext versions
-            rule.ip?.let { ipList ->
-                val updatedIpList = ArrayList<String>()
-                ipList.forEach { ip ->
-                    when (ip) {
-                        AppConfig.GEOIP_CN -> updatedIpList.add("ext:${AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT}:cn")
-                        AppConfig.GEOIP_PRIVATE -> updatedIpList.add("ext:${AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT}:private")
-                        else -> updatedIpList.add(ip)
-                    }
+            rule.ip = rule.ip?.map { ip ->
+                when (ip) {
+                    AppConfig.GEOIP_CN -> "ext:geoip-only-cn-private.dat:cn"
+                    AppConfig.GEOIP_PRIVATE -> "ext:geoip-only-cn-private.dat:private"
+                    else -> ip
                 }
-                rule.ip = updatedIpList
-            }
+            }?.let { ArrayList(it) }
 
             if (SettingsManager.canUseProcessRouting()) {
                 // Convert process package names to UIDs
@@ -745,9 +760,15 @@ object V2rayConfigManager {
                 val userHosts = MmkvManager.decodeSettingsString(AppConfig.PREF_DNS_HOSTS)
                 if (userHosts.isNotNullEmpty()) {
                     var userHostsMap = userHosts?.split(",")
-                        ?.filter { it.isNotEmpty() }
-                        ?.filter { it.contains(":") }
-                        ?.associate { it.split(":").let { (k, v) -> k to v } }
+                        ?.map { it.trim() }
+                        ?.filter { it.isNotEmpty() && it.contains(":") }
+                        ?.mapNotNull { entry ->
+                            val separator = entry.indexOf(':')
+                            val key = entry.substring(0, separator).trim()
+                            val value = entry.substring(separator + 1).trim()
+                            if (key.isEmpty() || value.isEmpty()) null else key to value
+                        }
+                        ?.toMap()
                     if (userHostsMap != null) hosts.putAll(userHostsMap)
                 }
             } catch (e: Exception) {
@@ -886,6 +907,10 @@ object V2rayConfigManager {
                 || protocol.equals(EConfigType.WIREGUARD.name, true)
                 || protocol.equals(EConfigType.HYSTERIA2.name, true)
                 || protocol.equals(EConfigType.HYSTERIA.name, true)
+                || protocol.equals(EConfigType.AMNEZIAWG.name, true)
+                || protocol.equals(EConfigType.SSH.name, true)
+                || protocol.equals(EConfigType.WARP.name, true)
+                || protocol.equals(EConfigType.QWDTT.name, true)
             ) {
                 muxEnabled = false
             } else if (outbound.streamSettings?.network == NetworkType.XHTTP.type) {
@@ -1197,6 +1222,10 @@ object V2rayConfigManager {
             EConfigType.TROJAN -> TrojanFmt.toOutbound(profileItem)
             EConfigType.WIREGUARD -> WireguardFmt.toOutbound(profileItem)
             EConfigType.HYSTERIA2 -> Hysteria2Fmt.toOutbound(profileItem)
+            EConfigType.AMNEZIAWG -> AmneziaWgFmt.toOutbound(profileItem)
+            EConfigType.SSH -> SshFmt.toOutbound(profileItem)
+            EConfigType.WARP -> WarpFmt.toOutbound(profileItem)
+            EConfigType.QWDTT -> QwdttFmt.toOutbound(profileItem)
             EConfigType.HTTP -> HttpFmt.toOutbound(profileItem)
             EConfigType.POLICYGROUP -> null
             else -> null
@@ -1256,6 +1285,23 @@ object V2rayConfigManager {
                         servers = null
                     ),
                     streamSettings = StreamSettingsBean()
+                )
+
+            EConfigType.AMNEZIAWG,
+            EConfigType.WARP ->
+                return OutboundBean(
+                    protocol = EConfigType.WIREGUARD.name.lowercase(),
+                    settings = OutSettingsBean(
+                        secretKey = "",
+                        peers = listOf(OutSettingsBean.WireGuardBean())
+                    )
+                )
+
+            EConfigType.SSH,
+            EConfigType.QWDTT ->
+                return OutboundBean(
+                    protocol = configType.name.lowercase(),
+                    settings = OutSettingsBean()
                 )
 
             EConfigType.CUSTOM -> null

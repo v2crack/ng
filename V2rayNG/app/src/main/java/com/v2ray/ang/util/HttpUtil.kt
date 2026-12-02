@@ -3,7 +3,6 @@ package com.v2ray.ang.util
 import android.util.Log
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.LOOPBACK
-import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.util.Utils.encode
 import com.v2ray.ang.util.Utils.urlDecode
 import java.io.IOException
@@ -194,17 +193,22 @@ object HttpUtil {
         url: String?,
         userAgent: String?,
         timeout: Int = 15000,
-        httpPort: Int = 0
+        httpPort: Int = 0,
+        cancellation: com.v2ray.ang.handler.SubscriptionUpdateCancellation? = null
     ): HttpContentResult {
         var currentUrl = url
         var redirects = 0
         val maxRedirects = 3
 
-        while (redirects++ < maxRedirects) {
-            if (currentUrl == null) continue
-            val conn = createProxyConnection(currentUrl, httpPort, timeout, timeout) ?: continue
+        while (true) {
+            val targetUrl = currentUrl ?: throw IOException("No URL to request")
+            val conn = createProxyConnection(targetUrl, httpPort, timeout, timeout)
+                ?: throw IOException("Failed to create connection")
 
-            // Устанавливаем User-Agent только если передан конкретный userAgent
+            try {
+            cancellation?.attach(conn)
+            // Only set a User-Agent when the caller supplied one; no shared
+            // client fingerprint is injected into third-party requests.
             if (!userAgent.isNullOrBlank()) {
                 conn.setRequestProperty("User-agent", userAgent)
             }
@@ -221,6 +225,9 @@ object HttpUtil {
                     conn.disconnect()
                     if (location.isNullOrEmpty()) {
                         throw IOException("Redirect location not found")
+                    }
+                    if (redirects++ >= maxRedirects) {
+                        throw IOException("Too many redirects")
                     }
                     currentUrl = location
                     continue
@@ -239,8 +246,11 @@ object HttpUtil {
                     conn.disconnect()
                 }
             }
+            } finally {
+                cancellation?.detach(conn)
+                conn.disconnect()
+            }
         }
-        throw IOException("Too many redirects")
     }
 
     /**
@@ -280,13 +290,10 @@ object HttpUtil {
             conn.connectTimeout = connectTimeout
             conn.readTimeout = readTimeout
 
-            // Добавляем статичные заголовки для всех запросов
-            conn.setRequestProperty("User-Agent", "Happ/3.10.0")
-            conn.setRequestProperty("x-device-locale", "ru")
+            // Keep only the device identifier providers expect. Client
+            // fingerprint headers (User-Agent, locale, OS version, model) are
+            // set by the caller when they are actually needed.
             conn.setRequestProperty("x-hwid", "8f42b9a1c3d7e056")
-            conn.setRequestProperty("x-device-os", "Android")
-            conn.setRequestProperty("x-ver-os", "14")
-            conn.setRequestProperty("x-device-model", "KG5n")
             // Заменяем "identity" на "gzip" для поддержки сжатия по умолчанию
             conn.setRequestProperty("accept-encoding", "gzip")
 

@@ -1,5 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="profile_button_keys" translatable="false">
+        <item>pin</item>
+        <item>share</item>
+        <item>edit</item>
+        <item>remove</item>
+        <item>whois</item>
+        <item>more</item>
+    </string-array>
+    <string-array name="profile_button_labels">
+        <item>Pin (favorite)</item>
+        <item>Share</item>
+        <item>Edit</item>
+        <item>Delete</item>
+        <item>Whois</item>
+        <item>More options (three dots)</item>
+        <item>Check location</item>
+    </string-array>
+    <string-array name="menu_item_keys" translatable="false">
+        <item>search_view</item>
+        <item>add_config</item>
+        <item>sub_update</item>
+        <item>real_ping_all</item>
+        <item>real_ping_all_x5</item>
+        <item>real_ping_all_x10</item>
+        <item>real_ping_all_x30</item>
+        <item>check_locations</item>
+        <item>resolve_ip</item>
+        <item>multi_whois</item>
+        <item>sort_by_test_results</item>
+        <item>locate_selected_config</item>
+        <item>export_all</item>
+        <item>service_restart</item>
+        <item>del_duplicate_config</item>
+        <item>del_invalid_config</item>
+        <item>del_all_config</item>
+    </string-array>
+    <string-array name="menu_item_labels">
+        <item>Search</item>
+        <item>Add config</item>
+        <item>Update subscription</item>
+        <item>Real ping (all)</item>
+        <item>Real ping x5</item>
+        <item>Real ping x10</item>
+        <item>Real ping x30</item>
+        <item>Check locations</item>
+        <item>Resolve domains to IP</item>
+        <item>Multi-whois</item>
+        <item>Sort by test results</item>
+        <item>Locate selected config</item>
+        <item>Export all</item>
+        <item>Restart service</item>
+        <item>Delete duplicates</item>
+        <item>Delete invalid</item>
+        <item>Delete all</item>
+    </string-array>
     <string-array name="securitys" translatable="false">
         <item>chacha20-poly1305</item>
         <item>aes-128-gcm</item>

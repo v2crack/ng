@@ -35,6 +35,31 @@ class SubscriptionsViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Moves a subscription to another position while it is being dragged.
+     *
+     * Mirrors what [SettingsManager.moveSubscription] does to the stored order: the in-memory list
+     * and the persisted one have to change the same way, otherwise the list would snap back the
+     * next time it is reloaded. Calling this on every crossed row is expected - that is how
+     * `ItemTouchHelper` reports a drag.
+     *
+     * The stored order is written on each call so a drag that ends outside the list (or a process
+     * death mid-drag) still leaves a consistent order behind.
+     */
+    fun move(fromPosition: Int, toPosition: Int) {
+        if (fromPosition !in subscriptions.indices || toPosition !in subscriptions.indices) return
+        if (fromPosition == toPosition) return
+
+        val item = subscriptions.removeAt(fromPosition)
+        subscriptions.add(toPosition, item)
+        SettingsManager.moveSubscription(fromPosition, toPosition)
+    }
+
+    /**
+     * Swaps two subscriptions.
+     *
+     * Kept for callers that need a swap; drag-and-drop uses [move].
+     */
     fun swap(fromPosition: Int, toPosition: Int) {
         if (fromPosition in subscriptions.indices && toPosition in subscriptions.indices) {
             val item = subscriptions.removeAt(fromPosition)

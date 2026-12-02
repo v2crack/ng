@@ -24,12 +24,26 @@
                 android:scaleType="centerCrop"
                 android:visibility="gone" />
 
-            <VideoView
+            <!-- TextureView, а не VideoView: только его можно масштабировать как centerCrop,
+                 чтобы видео заполняло экран так же, как фото, и только с него можно считывать
+                 кадры для «живого» блюра панелей. -->
+            <com.v2ray.ang.ui.widget.CenterCropVideoView
                 android:id="@+id/vv_custom_background"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:visibility="gone" />
         </FrameLayout>
+
+        <!-- Размытый фон внутри панелей (блюр панелей).
+             visibility НЕ invisible: невидимые вью Android не рисует вообще, и подложка исчезла бы.
+             Вне панелей вью ничего не закрашивает — рисуются только области из setRegions(). -->
+        <com.v2ray.ang.ui.widget.PanelBlurBackdropView
+            android:id="@+id/panel_blur_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:scaleType="centerCrop" />
 
         <!-- ViewPager2 + ProgressBar -->
         <LinearLayout
@@ -51,29 +65,59 @@
                 android:layout_height="match_parent"
                 android:nextFocusRight="@+id/fab"
                 android:scrollbars="vertical"
-                android:background="@color/md_theme_background_real_other" />
+                android:background="?attr/appBackgroundColor" />
         </LinearLayout>
 
-        <!-- Toolbar -->
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
+        <!-- Блюр содержимого под панелями. Лежит ВЫШЕ списка, но НИЖЕ панелей: сначала перерисовывает
+             проезжающие под шапкой и нижней панелью карточки в уменьшенную копию, размывает её и
+             кладёт обратно. Только полосы панелей — прямоугольники карточек здесь не трогаются,
+             иначе размылся бы текст самих карточек. -->
+        <com.v2ray.ang.ui.widget.PanelContentBlurView
+            android:id="@+id/panel_content_blur_view"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="#CC000000"
-            android:elevation="4dp"
-            app:titleTextColor="@android:color/white" />
+            android:layout_height="match_parent" />
 
-        <!-- TabLayout -->
-        <com.google.android.material.tabs.TabLayout
-            android:id="@+id/tab_group"
+        <LinearLayout
+            android:id="@+id/main_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="?attr/actionBarSize"
-            android:background="#CC000000"
             android:elevation="4dp"
-            app:tabIndicatorFullWidth="false"
-            app:tabMode="scrollable"
-            app:tabTextAppearance="@style/TabLayoutTextStyle" />
+            android:orientation="vertical">
+            <androidx.appcompat.widget.Toolbar
+                android:id="@+id/toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="?attr/actionBarSize"
+                android:background="?attr/appPanelColor"
+                app:titleTextColor="?attr/colorOnSurface" />
+
+            <LinearLayout
+                android:id="@+id/byedpi_split_bar"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/view_height_dp64"
+                android:background="?attr/appPanelColor"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/padding_spacing_dp16"
+                android:visibility="gone">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/byedpi_split_switch"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:text="@string/byedpi_split_title"
+                    android:textAppearance="@style/TextAppearance.AppCompat.Small" />
+            </LinearLayout>
+
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/tab_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/appPanelColor"
+                app:tabIndicatorFullWidth="false"
+                app:tabMode="scrollable"
+                app:tabTextAppearance="@style/TabLayoutTextStyle" />
+
+        </LinearLayout>
 
         <!-- Нижняя панель -->
         <LinearLayout
@@ -81,7 +125,7 @@
             android:layout_width="match_parent"
             android:layout_height="@dimen/view_height_dp64"
             android:layout_gravity="bottom"
-            android:background="#CC000000"
+            android:background="?attr/appPanelColor"
             android:elevation="4dp"
             android:clickable="true"
             android:contentDescription="@string/connection_test_pending"
@@ -93,36 +137,160 @@
                 android:layout_height="1dp"
                 android:background="@color/divider_color_light" />
 
-            <TextView
-                android:id="@+id/tv_test_state"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:gravity="start|center"
-                android:maxLines="2"
-                android:minLines="1"
-                android:paddingStart="@dimen/padding_spacing_dp16"
-                android:text="@string/connection_test_pending"
-                android:textAppearance="@style/TextAppearance.AppCompat.Small"
-                android:textColor="@android:color/white" />
+                android:gravity="start|center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/iv_test_state"
+                    android:layout_width="@dimen/image_size_dp24"
+                    android:layout_height="@dimen/image_size_dp24"
+                    android:layout_marginStart="@dimen/padding_spacing_dp16"
+                    android:contentDescription="@string/connection_test_pending"
+                    android:src="@drawable/ic_check_update_24dp" />
+
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    android:id="@+id/profile_test_progress"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginStart="@dimen/padding_spacing_dp16"
+                    android:indeterminate="false"
+                    android:visibility="gone"
+                    app:indicatorColor="@android:color/white"
+                    app:indicatorSize="24dp"
+                    app:indicatorInset="0dp"
+                    app:trackColor="#55FFFFFF"
+                    app:trackThickness="3dp"
+                    app:trackCornerRadius="2dp" />
+
+                <TextView
+                    android:id="@+id/tv_test_state"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:gravity="start|center"
+                    android:maxLines="2"
+                    android:minLines="1"
+                    android:paddingStart="@dimen/padding_spacing_dp8"
+                    android:text="@string/connection_test_pending"
+                    android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                    android:textColor="@android:color/white" />
+
+            </LinearLayout>
 
         </LinearLayout>
 
-        <!-- FAB -->
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/fab"
+        <!-- Таблетки быстрых действий над статусной панелью -->
+        <LinearLayout
+            android:id="@+id/layout_quick_actions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="@dimen/padding_spacing_dp16"
+            android:layout_marginBottom="76dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/btn_reload_subscription"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_pill"
+                android:clickable="true"
+                android:contentDescription="@string/title_sub_update"
+                android:elevation="4dp"
+                android:focusable="true"
+                android:foreground="@drawable/fg_pill_press"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/padding_spacing_dp8"
+                android:paddingEnd="@dimen/padding_spacing_dp8">
+
+                <ImageView
+                    android:layout_width="@dimen/image_size_dp24"
+                    android:layout_height="@dimen/image_size_dp24"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_refresh_24dp"
+                    app:tint="@color/colorWhite" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/padding_spacing_dp4"
+                    android:text="@string/title_sub_update"
+                    android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                    android:textColor="@android:color/white" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btn_ping_all"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginTop="@dimen/padding_spacing_dp8"
+                android:background="@drawable/bg_pill"
+                android:clickable="true"
+                android:contentDescription="@string/title_real_ping_all_server"
+                android:elevation="4dp"
+                android:focusable="true"
+                android:foreground="@drawable/fg_pill_press"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/padding_spacing_dp8"
+                android:paddingEnd="@dimen/padding_spacing_dp8">
+
+                <ImageView
+                    android:layout_width="@dimen/image_size_dp24"
+                    android:layout_height="@dimen/image_size_dp24"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_speedometer_24dp"
+                    app:tint="@color/colorWhite" />
+
+                <TextView
+                    android:id="@+id/tv_ping_all"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/padding_spacing_dp4"
+                    android:text="@string/title_real_ping_all_server"
+                    android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                    android:textColor="@android:color/white" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Кнопка подключения: круг -> закруглённый квадрат, спиннер, галочка -->
+        <com.v2ray.ang.ui.widget.AnimatedConnectButton
+            android:id="@+id/connect_button"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
             android:layout_gravity="bottom|end"
             android:layout_marginEnd="@dimen/padding_spacing_dp16"
-            android:layout_marginBottom="@dimen/view_height_dp64"
-            android:clickable="true"
-            android:contentDescription="@string/tasker_start_service"
-            android:focusable="true"
-            android:src="@drawable/ic_play_24dp"
-            app:tint="@color/colorWhite"
-            app:useCompatPadding="true" />
+            android:layout_marginBottom="76dp" />
+
+        <!-- Ударная волна поверх всего интерфейса. Последний элемент — значит рисуется выше всех.
+             Вне волны не закрашивает ничего, фокус и касания не перехватывает. -->
+        <com.v2ray.ang.ui.widget.ShockWaveOverlayView
+            android:id="@+id/shock_wave_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false" />
 
     </FrameLayout>
+
+    <!-- Полноэкранный размытый снимок фона, показываемый на время открытия бокового меню.
+         Лежит ВЫШЕ контента и НИЖЕ drawer'а: меню получает под собой однородное «стекло»
+         вместо хрупкого сопоставления областей. Скрыт, когда меню закрыто. -->
+    <ImageView
+        android:id="@+id/drawer_blur_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
 
     <!-- Navigation Drawer -->
     <com.google.android.material.navigation.NavigationView
@@ -130,7 +298,7 @@
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="#CC000000"
+        android:background="?attr/appPanelColor"
         android:elevation="64dp"
         app:headerLayout="@layout/nav_header"
         app:menu="@menu/menu_drawer" />

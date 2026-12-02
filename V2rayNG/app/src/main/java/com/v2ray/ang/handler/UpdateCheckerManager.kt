@@ -23,11 +23,28 @@ object UpdateCheckerManager {
             AppConfig.APP_API_URL.concatUrl("latest")
         }
 
-        var response = HttpUtil.getUrlContent(url, 5000)
-        if (response.isNullOrEmpty()) {
+        var response = try {
+            HttpUtil.getUrlContentWithUserAgentAndHeaders(
+                url,
+                "v2crackNG/${BuildConfig.VERSION_NAME}",
+                5000
+            ).content
+        } catch (_: Exception) {
+            ""
+        }
+        if (response.isEmpty()) {
             val httpPort = SettingsManager.getHttpPort()
-            response = HttpUtil.getUrlContent(url, 5000, httpPort)
-                ?: throw IllegalStateException("Failed to get response")
+            response = try {
+                HttpUtil.getUrlContentWithUserAgentAndHeaders(
+                    url,
+                    "v2crackNG/${BuildConfig.VERSION_NAME}",
+                    5000,
+                    httpPort
+                ).content
+            } catch (_: Exception) {
+                ""
+            }
+            if (response.isEmpty()) throw IllegalStateException("Failed to get response")
         }
 
         val latestRelease = if (includePreRelease) {

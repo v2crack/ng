@@ -219,7 +219,33 @@ object SettingsManager {
     }
 
     /**
-     * Swap subscriptions.
+     * Moves a subscription to another position, shifting the ones in between.
+     *
+     * This is a *move*, not a swap, and it has to match what the adapter does in memory:
+     * `ItemTouchHelper` fires `onItemMove` repeatedly while the finger travels, once per crossed
+     * row, so a swap would shuffle the list twice on every crossing and the order would end up
+     * scrambled. Moving also is what the user sees under their finger.
+     *
+     * @param fromPosition The position the item is dragged from.
+     * @param toPosition The position it is dropped at.
+     */
+    fun moveSubscription(fromPosition: Int, toPosition: Int) {
+        val subsList = decodeSubsList()
+        if (subsList.isEmpty()) return
+        if (fromPosition !in subsList.indices || toPosition !in subsList.indices) return
+        if (fromPosition == toPosition) return
+
+        val item = subsList.removeAt(fromPosition)
+        subsList.add(toPosition, item)
+        MmkvManager.encodeSubsList(subsList)
+    }
+
+    /**
+     * Swaps two subscriptions.
+     *
+     * Kept for the cases that genuinely swap (the default-subscription bookkeeping below); the
+     * drag-and-drop UI uses [moveSubscription] instead.
+     *
      * @param fromPosition The position to swap from.
      * @param toPosition The position to swap to.
      */
@@ -334,25 +360,42 @@ fun getPingThreads(): Int {
      * @param context The application context.
      * @param assets The AssetManager.
      */
+    @Synchronized
     fun initAssets(context: Context, assets: AssetManager) {
         val extFolder = Utils.userAssetPath(context)
 
         try {
             val geo = arrayOf(AppConfig.GEOSITE_DAT, AppConfig.GEOIP_DAT, AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT)
-            assets.list("")
-                ?.filter { geo.contains(it) }
-                ?.filter { !File(extFolder, it).exists() }
-                ?.forEach {
-                    val target = File(extFolder, it)
-                    assets.open(it).use { input ->
-                        FileOutputStream(target).use { output ->
-                            input.copyTo(output)
+            // Multiple isolated ping processes may start together. A cross-process file lock
+            // and atomic rename prevent one core reading another process's partial database.
+            val lockFile = File(context.filesDir, "geo-assets-install.lock")
+            java.io.RandomAccessFile(lockFile, "rw").use { lockHandle ->
+                lockHandle.channel.lock().use {
+                    assets.list("")
+                        ?.filter { geo.contains(it) }
+                        ?.filter { name ->
+                            val file = File(extFolder, name)
+                            !file.isFile || !file.canRead() || file.length() == 0L
                         }
-                    }
-                    LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
+                        ?.forEach { name ->
+                            val target = File(extFolder, name)
+                            check(!target.exists() || target.isFile) { "Invalid geo asset path" }
+                            val temp = File.createTempFile("geo-install-", ".tmp", File(extFolder))
+                            try {
+                                assets.open(name).use { input ->
+                                    FileOutputStream(temp).use { output -> input.copyTo(output) }
+                                }
+                                check(temp.renameTo(target)) { "Failed to install geo asset" }
+                                LogUtil.i(AppConfig.TAG, "Installed bundled geo asset")
+                            } finally {
+                                temp.delete()
+                            }
+                        }
                 }
+            }
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
+            throw IllegalStateException("Unable to install routing assets", e)
         }
     }
 
@@ -515,6 +558,7 @@ fun getPingThreads(): Int {
         ensureDefaultValue(AppConfig.PREF_DOMESTIC_DNS, AppConfig.DNS_DIRECT)
         ensureDefaultValue(AppConfig.PREF_DELAY_TEST_URL, AppConfig.DELAY_TEST_URL)
         ensureDefaultValue(AppConfig.PREF_IP_API_URL, AppConfig.IP_API_URL)
+        ensureDefaultValue(AppConfig.PREF_GEO_API_URL, AppConfig.GEO_API_URL)
         ensureDefaultValue(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.HEVTUN_RW_TIMEOUT)
         ensureDefaultValue(AppConfig.PREF_MUX_CONCURRENCY, "8")
         ensureDefaultValue(AppConfig.PREF_MUX_XUDP_CONCURRENCY, "8")

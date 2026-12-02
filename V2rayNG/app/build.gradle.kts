@@ -20,11 +20,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "org.v2rayng.crack"
+        applicationId = providers.gradleProperty("APPLICATION_ID").getOrElse("org.v2rayng.crack.newui")
         minSdk = 24
         targetSdk = 37
-        versionCode = 709
-        versionName = "b5"
+        versionCode = 720
+        versionName = "b9 (by payhave)"
         multiDexEnabled = true
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
@@ -68,6 +68,8 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("libs")
+            // Raw provider configs can reference geoip/geosite even when app routing does not.
+            assets.srcDir("src/controlAssets")
         }
     }
 
@@ -145,6 +147,7 @@ dependencies {
     // Data and Storage Libraries
     implementation(libs.mmkv.static)
     implementation(libs.gson)
+    implementation("com.google.re2j:re2j:1.8")
     implementation(libs.okhttp)
 
     // Reactive and Utility Libraries
@@ -173,6 +176,8 @@ dependencies {
 
     // Testing Libraries
     testImplementation(libs.junit)
+    // Real org.json for local tests: the mockable android.jar only has stubs.
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     testImplementation(libs.org.mockito.mockito.inline)

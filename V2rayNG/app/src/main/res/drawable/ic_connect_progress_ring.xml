@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accent ring: sweeps around the connect button while it is connecting. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M24,24m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0"
+        android:strokeColor="@color/colorConnectIcon"
+        android:strokeWidth="3"
+        android:strokeAlpha="0.18" />
+    <path
+        android:pathData="M24,2 A26,26 0 0,1 44.5,9.5"
+        android:strokeColor="@color/colorConnectIcon"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+</vector>

@@ -8,6 +8,7 @@
         app:actionViewClass="androidx.appcompat.widget.SearchView"
         app:showAsAction="always|collapseActionView" />
     <item
+        android:id="@+id/add_config"
         android:icon="@drawable/ic_add_24dp"
         android:title="@string/menu_item_add_config"
         app:showAsAction="ifRoom">
@@ -60,6 +61,18 @@
                 android:id="@+id/import_manually_hysteria2"
                 android:title="@string/menu_item_import_config_manually_hysteria2"
                 app:showAsAction="never" />
+            <item
+                android:id="@+id/import_manually_amneziawg"
+                android:title="@string/menu_item_import_config_manually_amneziawg"
+                app:showAsAction="never" />
+            <item
+                android:id="@+id/import_amnezia_subscription"
+                android:title="@string/menu_item_import_amnezia_key"
+                app:showAsAction="never" />
+            <item
+                android:id="@+id/import_manually_warp"
+                android:title="@string/menu_item_import_config_manually_warp"
+                app:showAsAction="never" />
         </menu>
     </item>
     <item
@@ -103,6 +116,18 @@
         android:title="@string/title_real_ping_all_server_x30"
         app:showAsAction="never" />
     <item
+        android:id="@+id/check_locations"
+        android:title="@string/title_check_locations"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/resolve_ip"
+        android:title="@string/title_resolve_ip"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/multi_whois"
+        android:title="@string/title_multi_whois"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/sort_by_test_results"
         android:title="@string/title_sort_by_test_results"
         app:showAsAction="never" />
@@ -121,4 +146,11 @@
         android:id="@+id/sub_update"
         android:title="@string/title_sub_update"
         app:showAsAction="never" />
+    <!-- Shown only on the ByeDPI page; the profile actions are hidden there, so this takes the
+         free space at the right end of the toolbar. -->
+    <item
+        android:id="@+id/bye_dpi_info"
+        android:icon="@drawable/ic_about_24dp"
+        android:title="@string/bye_dpi_ui_info"
+        app:showAsAction="always" />
 </menu>

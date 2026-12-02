@@ -6,8 +6,23 @@
     <color name="colorWhite">#FFFFFF</color>
     <color name="color_fab_active">#A8A8A8</color>
     <color name="color_fab_inactive">#9C9C9C</color>
+    <color name="colorStatusConnected">#2E9E5B</color>
+    <color name="colorStatusDisconnected">#E5484D</color>
+    <color name="colorStatusWarning">#E0A526</color>
+
+    <!-- Animated connect button -->
+    <color name="colorConnectIdle">#2A2B31</color>
+    <color name="colorConnectBusy">#D99A2B</color>
+    <color name="colorConnectActive">#2E9E5B</color>
+    <color name="colorConnectError">#C9383D</color>
+    <color name="colorConnectIcon">#FFFFFF</color>
     <color name="divider_color_light">#E0E0E0</color>
     <color name="colorIndicator">@color/md_theme_primary</color>
+
+    <!-- Press feedback of the quick-action pills: a travelling ripple plus a flat overlay shown for
+         as long as the finger is down. -->
+    <color name="pill_press_ripple">#59FFFFFF</color>
+    <color name="pill_press_overlay">#2EFFFFFF</color>
     
     <!-- Primary colors -->
     <color name="md_theme_primary">#000000</color>
@@ -38,6 +53,9 @@
     <color name="md_theme_background_real">#F5F5F5</color>  <!-- ДОБАВИТЬ -->
     <color name="md_theme_background_real_other">#FFFFFF</color>  <!-- ДОБАВИТЬ -->
     <color name="md_theme_onBackground">#1C1B1F</color>
+
+    <!-- Chrome panels (toolbar, tabs, bottom bar, drawer) when dynamic colours are off -->
+    <color name="md_theme_panel">#E6FFFFFF</color>
     
     <!-- Surface colors - ДОБАВИТЬ НЕДОСТАЮЩИЕ -->
     <color name="md_theme_surface">#FFFFFF</color>

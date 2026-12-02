@@ -9,12 +9,11 @@ import com.v2ray.ang.handler.MmkvManager
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * Pre-renders a blurred copy of the custom background image into app-private storage.
- * The main UI then just loads the cached file — no realtime RenderEffect.
+ * The main UI then just loads the cached file - no realtime RenderEffect.
  */
 object BackgroundBlurHelper {
 
@@ -84,13 +83,11 @@ object BackgroundBlurHelper {
 
         return try {
             val bmp = decodeDownsampled(sourceFile) ?: return sourceFile.absolutePath
-            val blurredBmp = applyStackBlur(bmp, levelToRadius(level))
-            if (blurredBmp !== bmp && !bmp.isRecycled) {
-                bmp.recycle()
-            }
+            val blurredBmp = StackBlur.apply(bmp, levelToRadius(level))
             FileOutputStream(blurred).use { fos ->
                 blurredBmp.compress(Bitmap.CompressFormat.JPEG, 90, fos)
             }
+            if (blurredBmp !== bmp && !bmp.isRecycled) bmp.recycle()
             if (!blurredBmp.isRecycled) blurredBmp.recycle()
             MmkvManager.encodeSettings(AppConfig.PREF_CUSTOM_BACKGROUND_BLURRED_PATH, blurred.absolutePath)
             MmkvManager.encodeSettings(AppConfig.PREF_CUSTOM_BACKGROUND_BLUR_KEY, cacheKey)
@@ -119,11 +116,14 @@ object BackgroundBlurHelper {
         return null
     }
 
-    /** 0..100 → blur radius 1..25. */
+    /** 0..100 в†’ blur radius 1..40. */
     private fun levelToRadius(level: Int): Int {
         val t = level / 100f
-        return (t * t * 25f).roundToInt().coerceIn(1, 25)
+        return (t * t * 40f).roundToInt().coerceIn(1, 40)
     }
+
+    /** Downsampled bitmap for the main background view (prevents OOM on large photos). */
+    fun decodeForDisplay(file: File): Bitmap? = decodeDownsampled(file)
 
     private fun decodeDownsampled(file: File): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -148,213 +148,5 @@ object BackgroundBlurHelper {
             decoded.recycle()
             copy
         }
-    }
-
-    /**
-     * Fast stack blur (Mario Klingemann). Radius 1..25.
-     * Works on all API levels without RenderScript.
-     */
-    private fun applyStackBlur(sentBitmap: Bitmap, radius: Int): Bitmap {
-        val bitmap = if (sentBitmap.isMutable) sentBitmap else sentBitmap.copy(Bitmap.Config.ARGB_8888, true)
-        if (radius < 1) return bitmap
-
-        val w = bitmap.width
-        val h = bitmap.height
-        val pix = IntArray(w * h)
-        bitmap.getPixels(pix, 0, w, 0, 0, w, h)
-
-        val wm = w - 1
-        val hm = h - 1
-        val wh = w * h
-        val div = radius + radius + 1
-
-        val r = IntArray(wh)
-        val g = IntArray(wh)
-        val b = IntArray(wh)
-        val vmin = IntArray(max(w, h))
-
-        var divsum = (div + 1) shr 1
-        divsum *= divsum
-        val dv = IntArray(256 * divsum)
-        for (i in dv.indices) {
-            dv[i] = i / divsum
-        }
-
-        var yi = 0
-        var yw = 0
-
-        val stack = Array(div) { IntArray(3) }
-        val r1 = radius + 1
-
-        for (y in 0 until h) {
-            var boutsum = 0
-            var goutsum = 0
-            var routsum = 0
-            var binsum = 0
-            var ginsum = 0
-            var rinsum = 0
-            var bsum = 0
-            var gsum = 0
-            var rsum = 0
-
-            for (i in -radius..radius) {
-                val p = pix[yi + min(wm, max(i, 0))]
-                val sir = stack[i + radius]
-                sir[0] = (p and 0xff0000) shr 16
-                sir[1] = (p and 0x00ff00) shr 8
-                sir[2] = p and 0x0000ff
-                val rbs = r1 - kotlin.math.abs(i)
-                rsum += sir[0] * rbs
-                gsum += sir[1] * rbs
-                bsum += sir[2] * rbs
-                if (i > 0) {
-                    rinsum += sir[0]
-                    ginsum += sir[1]
-                    binsum += sir[2]
-                } else {
-                    routsum += sir[0]
-                    goutsum += sir[1]
-                    boutsum += sir[2]
-                }
-            }
-            var stackpointer = radius
-
-            for (x in 0 until w) {
-                r[yi] = dv[rsum]
-                g[yi] = dv[gsum]
-                b[yi] = dv[bsum]
-
-                rsum -= routsum
-                gsum -= goutsum
-                bsum -= boutsum
-
-                val stackstart = stackpointer - radius + div
-                val sir = stack[stackstart % div]
-
-                routsum -= sir[0]
-                goutsum -= sir[1]
-                boutsum -= sir[2]
-
-                if (y == 0) {
-                    vmin[x] = min(x + radius + 1, wm)
-                }
-                val p = pix[yw + vmin[x]]
-
-                sir[0] = (p and 0xff0000) shr 16
-                sir[1] = (p and 0x00ff00) shr 8
-                sir[2] = p and 0x0000ff
-
-                rinsum += sir[0]
-                ginsum += sir[1]
-                binsum += sir[2]
-
-                rsum += rinsum
-                gsum += ginsum
-                bsum += binsum
-
-                stackpointer = (stackpointer + 1) % div
-                val sir2 = stack[stackpointer % div]
-
-                routsum += sir2[0]
-                goutsum += sir2[1]
-                boutsum += sir2[2]
-
-                rinsum -= sir2[0]
-                ginsum -= sir2[1]
-                binsum -= sir2[2]
-
-                yi++
-            }
-            yw += w
-        }
-
-        for (x in 0 until w) {
-            var boutsum = 0
-            var goutsum = 0
-            var routsum = 0
-            var binsum = 0
-            var ginsum = 0
-            var rinsum = 0
-            var bsum = 0
-            var gsum = 0
-            var rsum = 0
-
-            var yp = -radius * w
-            for (i in -radius..radius) {
-                val yi2 = max(0, yp) + x
-                val sir = stack[i + radius]
-                sir[0] = r[yi2]
-                sir[1] = g[yi2]
-                sir[2] = b[yi2]
-                val rbs = r1 - kotlin.math.abs(i)
-                rsum += r[yi2] * rbs
-                gsum += g[yi2] * rbs
-                bsum += b[yi2] * rbs
-                if (i > 0) {
-                    rinsum += sir[0]
-                    ginsum += sir[1]
-                    binsum += sir[2]
-                } else {
-                    routsum += sir[0]
-                    goutsum += sir[1]
-                    boutsum += sir[2]
-                }
-                if (i < hm) {
-                    yp += w
-                }
-            }
-            yi = x
-            var stackpointer = radius
-            for (y in 0 until h) {
-                pix[yi] = (0xff000000.toInt() and pix[yi]) or
-                    (dv[rsum] shl 16) or
-                    (dv[gsum] shl 8) or
-                    dv[bsum]
-
-                rsum -= routsum
-                gsum -= goutsum
-                bsum -= boutsum
-
-                val stackstart = stackpointer - radius + div
-                val sir = stack[stackstart % div]
-
-                routsum -= sir[0]
-                goutsum -= sir[1]
-                boutsum -= sir[2]
-
-                if (x == 0) {
-                    vmin[y] = min(y + r1, hm) * w
-                }
-                val p = x + vmin[y]
-
-                sir[0] = r[p]
-                sir[1] = g[p]
-                sir[2] = b[p]
-
-                rinsum += sir[0]
-                ginsum += sir[1]
-                binsum += sir[2]
-
-                rsum += rinsum
-                gsum += ginsum
-                bsum += binsum
-
-                stackpointer = (stackpointer + 1) % div
-                val sir2 = stack[stackpointer]
-
-                routsum += sir2[0]
-                goutsum += sir2[1]
-                boutsum += sir2[2]
-
-                rinsum -= sir2[0]
-                ginsum -= sir2[1]
-                binsum -= sir2[2]
-
-                yi += w
-            }
-        }
-
-        bitmap.setPixels(pix, 0, w, 0, 0, w, h)
-        return bitmap
     }
 }

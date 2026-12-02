@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spinner for the "connecting" state of the animated connect button. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <group android:name="spinner">
+        <path
+            android:pathData="M12,12m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0"
+            android:strokeColor="@color/colorConnectIcon"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:strokeAlpha="0.25" />
+        <path
+            android:pathData="M12,3 A9,9 0 0 1 18.36,5.64"
+            android:strokeColor="@color/colorConnectIcon"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M12,21 A9,9 0 0 1 5.64,18.36"
+            android:strokeColor="@color/colorConnectIcon"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round" />
+    </group>
+
+    <target android:name="spinner">
+        <aapt:attr name="android:rotation">
+            <objectAnimator
+                android:duration="900"
+                android:propertyName="rotation"
+                android:repeatCount="-1"
+                android:valueFrom="0"
+                android:valueTo="360"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+</vector>

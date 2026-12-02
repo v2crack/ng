@@ -18,6 +18,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.CustomDividerItemDecoration
+import com.v2ray.ang.util.DynamicColorHelper
 import com.v2ray.ang.util.MyContextWrapper
 import com.v2ray.ang.util.Utils
 
@@ -143,6 +144,7 @@ abstract class BaseActivity : AppCompatActivity() {
         progressBar = base.findViewById(R.id.progress_bar)
         super.setContentView(base)
         setupToolbar(base, showHomeAsUp, title)
+        applyDynamicColors()
     }
 
     /**
@@ -163,6 +165,23 @@ abstract class BaseActivity : AppCompatActivity() {
         progressBar = base.findViewById(R.id.progress_bar)
         super.setContentView(base)
         setupToolbar(base, showHomeAsUp, title)
+        applyDynamicColors()
+    }
+
+    /**
+     * Paints the shared chrome with the dynamic palette.
+     *
+     * Called at the end of every `setContentViewWithToolbar` overload rather than in `onCreate`:
+     * the toolbar and the progress bar only exist once the base layout has been inflated, and
+     * subclasses that use `setContentView` directly (the main screen does) drive their own chrome.
+     *
+     * The panel palette is used rather than the wallpaper one so that every screen is tinted the
+     * same way as the main one, including when the panels are taking their colour from a custom
+     * background picture. A null palette means the feature is off, and `applyChrome` then restores
+     * the theme's own colours.
+     */
+    protected fun applyDynamicColors() {
+        DynamicColorHelper.applyChrome(this, DynamicColorHelper.panelPalette(this))
     }
 
     /**
@@ -188,7 +207,7 @@ abstract class BaseActivity : AppCompatActivity() {
      * be posted to the UI thread via [runOnUiThread]. If the base layout was not set yet
      * (progressBar == null) the call is a no-op.
      */
-    protected fun showLoading() {
+    fun showLoading() {
         runOnUiThread {
             progressBar?.visibility = View.VISIBLE
         }
@@ -199,7 +218,7 @@ abstract class BaseActivity : AppCompatActivity() {
      *
      * Safe to call from background threads. No-op if the progress bar hasn't been cached.
      */
-    protected fun hideLoading() {
+    fun hideLoading() {
         runOnUiThread {
             progressBar?.visibility = View.GONE
         }

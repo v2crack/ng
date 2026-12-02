@@ -94,6 +94,22 @@ data class V2rayConfig(
             var mtu: Int? = null,
             var obfsPassword: String? = null,
             var version: Int? = null,
+            /*AmneziaWG obfuscation (ignored by cores without support)*/
+            var jc: Int? = null,
+            var jmin: Int? = null,
+            var jmax: Int? = null,
+            var s1: Int? = null,
+            var s2: Int? = null,
+            var h1: Long? = null,
+            var h2: Long? = null,
+            var h3: Long? = null,
+            var h4: Long? = null,
+            /*SSH*/
+            var user: String? = null,
+            var privateKey: String? = null,
+            var hostKey: List<String>? = null,
+            /*QWDTT passthrough of link parameters*/
+            var params: Map<String, String>? = null,
         ) {
 
             data class VnextBean(

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bye_dpi_ui_info">About ByeDPI</string>
+    <string name="bye_dpi_ui_action_description">%1$s: %2$s</string>
+    <string name="bye_dpi_ui_favorite">Add to favorites</string>
+    <string name="bye_dpi_ui_unfavorite">Remove from favorites</string>
+    <string name="bye_dpi_ui_arguments_help">Enter arguments, or paste a whole ByeByeDPI command: the program name, --ip and --port are dropped and {sni} is substituted automatically.</string>
+    <string name="bye_dpi_ui_lists_help">Available {list:…}: %1$s.</string>
+    <string name="bye_dpi_ui_unknown_list">Unknown domain list “%1$s”.</string>
+    <string name="bye_dpi_clipboard">Paste a strategy from the clipboard</string>
+    <string name="bye_dpi_clipboard_empty">No strategy on the clipboard</string>
+    <string name="bye_dpi_clipboard_title">Strategy from the clipboard</string>
+    <string name="bye_dpi_clipboard_message">Add this strategy from the clipboard?\n\n%1$s</string>
+    <string name="bye_dpi_clipboard_add">Add</string>
+    <string name="bye_dpi_clipboard_default_name">From clipboard</string>
+    <string name="bye_dpi_clipboard_saved">Strategy added</string>
+    <string name="bye_dpi_add_confirm">Confirm the strategy</string>
+    <string name="bye_dpi_add_cancelled">Strategy not added</string>
+    <string name="bye_dpi_sub_row_summary">%1$d strategies</string>
+    <string name="bye_dpi_ping_pill">Check strategy latency</string>
+    <string name="bye_dpi_info_text">ByeDPI is available on Android 10 and later. On this tab, choose a strategy and tap the connection button to run ByeDPI on its own. Sites see your regular IP address. UDP and QUIC are unsupported in this mode.\n\n“ByeDPI with Xray VPN” is off by default. When you turn it on and connect an Xray profile from a subscription tab, ByeDPI handles TCP for the configured domains and regex matches. UDP for those matches is blocked so apps can try TCP. Other traffic follows the VPN profile.\n\nTest strategies against a site here. Disconnect any VPN before testing. You can paste ByeByeDPI commands or edit your saved strategies.</string>
+</resources>

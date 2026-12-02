@@ -1,11 +1,13 @@
 package com.v2ray.ang.ui
 
+import android.net.Uri
 import android.os.Bundle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.databinding.ActivityAboutBinding
 import com.v2ray.ang.handler.V2RayNativeManager
+import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 
 class AboutActivity : BaseActivity() {
@@ -48,5 +50,51 @@ class AboutActivity : BaseActivity() {
         BuildConfig.APPLICATION_ID.also {
             binding.tvAppId.text = it
         }
+
+        startAboutVideo()
+    }
+
+    /**
+     * Plays the bundled blur clip as a silent, endlessly looping decoration above the links.
+     *
+     * The clip ships inside the APK (`res/raw`), so nothing is read from the network or from
+     * shared storage and no permission is involved. Playback is muted on purpose: this is a
+     * visual ornament, it must never add noise or steal audio focus from whatever is running.
+     */
+    private fun startAboutVideo() {
+        try {
+            val uri = Uri.parse("android.resource://$packageName/${R.raw.blur}")
+            binding.vvAbout.setVideoURI(uri)
+            binding.vvAbout.setOnPreparedListener { mediaPlayer ->
+                mediaPlayer.isLooping = true
+                mediaPlayer.setVolume(0f, 0f)
+                binding.vvAbout.start()
+            }
+            binding.vvAbout.setOnErrorListener { _, what, extra ->
+                LogUtil.e(AppConfig.TAG, "About video failed to play (what=$what, extra=$extra)")
+                true
+            }
+        } catch (e: Exception) {
+            // A decorative clip must never be able to take the screen down with it.
+            LogUtil.e(AppConfig.TAG, "Failed to start about video", e)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // VideoView pauses itself on the way out; resume it when the screen comes back.
+        if (!binding.vvAbout.isPlaying) {
+            binding.vvAbout.start()
+        }
+    }
+
+    override fun onPause() {
+        binding.vvAbout.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        binding.vvAbout.stopPlayback()
+        super.onDestroy()
     }
 }

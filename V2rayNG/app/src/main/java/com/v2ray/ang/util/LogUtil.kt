@@ -48,6 +48,7 @@ object LogUtil {
         }
     }
 
+
     private fun isEnabled(priority: Int): Boolean {
         return priority >= minPriority()
     }

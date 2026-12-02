@@ -39,14 +39,15 @@ object MessageUtil {
      * @param ctx The context.
      * @param message The test service message containing key, subscriptionId, and serverGuids.
      */
-    fun sendMsg2TestService(ctx: Context, message: TestServiceMessage) {
-        try {
+    fun sendMsg2TestService(ctx: Context, message: TestServiceMessage): Boolean {
+        return try {
             val intent = Intent()
             intent.component = ComponentName(ctx, V2RayTestService::class.java)
             intent.putExtra("content", message)
-            ctx.startService(intent)
+            ctx.startService(intent) != null
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to send message to test service", e)
+            false
         }
     }
 

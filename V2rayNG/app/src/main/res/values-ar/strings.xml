@@ -264,6 +264,11 @@
     <string name="summary_pref_auto_update_subscription">قم بتحديث اشتراكاتك تلقائيًا بفترة زمنية في الخلفية. اعتمادًا على الجهاز، قد لا تعمل هذه الميزة دائمًا</string>
     <string name="title_pref_auto_update_interval">فاصل التحديث التلقائي (بالدقائق، الحد الأدنى للقيمة 15)</string>
 
+    <string name="title_pref_ping_on_startup">اختبار الاستجابة عند بدء التشغيل</string>
+    <string name="summary_pref_ping_on_startup">اختبار استجابة جميع الإعدادات عند فتح التطبيق (يعمل دون الاتصال بـ VPN)</string>
+    <string name="title_pref_update_sub_on_startup">التحديث التلقائي عند بدء التشغيل</string>
+    <string name="summary_pref_update_sub_on_startup">تحديث جميع الاشتراكات عند فتح التطبيق</string>
+
     <string name="title_core_loglevel">مستوى السجل</string>
     <string name="title_outbound_domain_resolve_method">Outbound domain pre-resolve method</string>
     <string name="title_mode">الوضع</string>

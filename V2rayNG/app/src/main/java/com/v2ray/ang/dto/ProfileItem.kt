@@ -57,6 +57,12 @@ data class ProfileItem(
     var reserved: String? = null,
     var mtu: Int? = null,
 
+    // Optional endpoint used only by the TCP ping (chained/CUSTOM profiles
+    // may reach the real server through a relay that is not their `server`).
+    var pingServer: String? = null,
+    var pingPort: String? = null,
+    var pingCandidates: List<String>? = null,
+
     var obfsPassword: String? = null,
     var portHopping: String? = null,
     var portHoppingInterval: String? = null,
@@ -67,6 +73,46 @@ data class ProfileItem(
     var policyGroupType: String? = null,
     var policyGroupSubscriptionId: String? = null,
     var policyGroupFilter: String? = null,
+
+    // AmneziaWG obfuscation (also used by warp/qwdtt over wireguard)
+    var awgJc: Int? = null,
+    var awgJmin: Int? = null,
+    var awgJmax: Int? = null,
+    var awgS1: Int? = null,
+    var awgS2: Int? = null,
+    // uint32 or "lo-hi" range; keep the original text.
+    var awgH1: String? = null,
+    var awgH2: String? = null,
+    var awgH3: String? = null,
+    var awgH4: String? = null,
+
+    // AmneziaWG 3.x: extra paddings, signature packets and timings
+    var awgS3: Int? = null,
+    var awgS4: Int? = null,
+    var awgI1: String? = null,
+    var awgI2: String? = null,
+    var awgI3: String? = null,
+    var awgI4: String? = null,
+    var awgI5: String? = null,
+    var awgHeaderProtectionKey: String? = null,
+    var awgContentPaddingAddition: String? = null,
+    var awgRekeyAfterTime: String? = null,
+    var awgRekeyTimeout: String? = null,
+    var awgRejectAfterTime: String? = null,
+    var awgKeepaliveTimeout: String? = null,
+    var awgMaxHandshakeAttempts: String? = null,
+    var awgRandomTrailers: String? = null,
+    var awgDisableCookies: String? = null,
+    var awgPersistentKeepalive: String? = null,
+    /** DNS servers from the `[Interface]` section, comma-separated. */
+    var awgDns: String? = null,
+
+    // SSH proxy
+    var sshPrivateKey: String? = null,
+    var sshHostKey: String? = null,
+
+    // QWDTT: JSON map of non-standard link parameters, passed through to the core
+    var qwdttParams: String? = null,
 
     ) {
     companion object {
@@ -86,45 +132,43 @@ data class ProfileItem(
         return Utils.getIpv6Address(server) + ":" + serverPort
     }
 
+    /**
+     * Connection-defining fields only: remarks, subscription, timestamps and
+     * ping caches must not make two profiles different (or equal).
+     */
+    private fun identityFields(): List<Any?> = listOf(
+        configType,
+        server, serverPort, password, method, flow, username,
+
+        network, headerType, host, path, seed,
+        quicSecurity, quicKey, mode, serviceName, authority,
+        xhttpMode, xhttpExtra, finalMask,
+
+        security, sni, alpn, fingerPrint, insecure,
+        echConfigList, echForceQuery, pinnedCA256,
+
+        publicKey, shortId, spiderX, mldsa65Verify,
+
+        secretKey, preSharedKey, localAddress, reserved, mtu,
+
+        obfsPassword, portHopping, portHoppingInterval,
+        pinSHA256, bandwidthDown, bandwidthUp,
+
+        awgJc, awgJmin, awgJmax, awgS1, awgS2,
+        awgH1, awgH2, awgH3, awgH4, awgS3, awgS4,
+        awgI1, awgI2, awgI3, awgI4, awgI5,
+        awgHeaderProtectionKey, awgContentPaddingAddition,
+        awgRekeyAfterTime, awgRekeyTimeout, awgRejectAfterTime,
+        awgKeepaliveTimeout, awgMaxHandshakeAttempts,
+        awgRandomTrailers, awgDisableCookies, awgPersistentKeepalive, awgDns,
+
+        sshPrivateKey, sshHostKey, qwdttParams,
+    )
+
     override fun equals(other: Any?): Boolean {
-        if (other == null) return false
-        val obj = other as ProfileItem
-
-        return (this.server == obj.server
-                && this.serverPort == obj.serverPort
-                && this.password == obj.password
-                && this.method == obj.method
-                && this.flow == obj.flow
-                && this.username == obj.username
-
-                && this.network == obj.network
-                && this.headerType == obj.headerType
-                && this.host == obj.host
-                && this.path == obj.path
-                && this.seed == obj.seed
-                && this.quicSecurity == obj.quicSecurity
-                && this.quicKey == obj.quicKey
-                && this.mode == obj.mode
-                && this.serviceName == obj.serviceName
-                && this.authority == obj.authority
-                && this.xhttpMode == obj.xhttpMode
-
-                && this.security == obj.security
-                && this.sni == obj.sni
-                && this.alpn == obj.alpn
-                && this.fingerPrint == obj.fingerPrint
-                && this.publicKey == obj.publicKey
-                && this.shortId == obj.shortId
-
-                && this.secretKey == obj.secretKey
-                && this.localAddress == obj.localAddress
-                && this.reserved == obj.reserved
-                && this.mtu == obj.mtu
-
-                && this.obfsPassword == obj.obfsPassword
-                && this.portHopping == obj.portHopping
-                && this.portHoppingInterval == obj.portHoppingInterval
-                && this.pinnedCA256 == obj.pinnedCA256
-                )
+        if (other !is ProfileItem) return false
+        return identityFields() == other.identityFields()
     }
+
+    override fun hashCode(): Int = identityFields().hashCode()
 }

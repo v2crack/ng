@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="connection_stop_timeout">Остановка VPN не подтверждена. Он может работать; нажмите для повтора или принудительно закройте приложение.</string>
+    <string name="connection_start_timeout">Запуск VPN не подтверждён. Проверьте его состояние и повторите попытку.</string>
+    <string name="connection_test_batch_failed">Проверка профилей прервана. Профили не удалены.</string>
+    <string name="bye_dpi_ping_unavailable">Проверка соединения для ByeDPI недоступна; проверьте сайт в браузере.</string>
+    <string name="bye_dpi_restart_unavailable">Остановите ByeDPI перед применением настроек, затем запустите снова.</string>
+    <string name="bye_dpi_title">ByeDPI</string>
+    <string name="bye_dpi_description">ByeDPI — локальный обход DPI, а не шифрующий VPN: он не скрывает IP. DNS и трафик самого приложения идут через обычную сеть. Соответствия доменов и адресов сохраняются в закрытом хранилище приложения, чтобы не перепутать кэшированные адреса. UDP и QUIC недоступны; при отключённом IPv6 он может обходить туннель. Поддерживаются стратегии ByeByeDPI: команду можно вставлять целиком, имя программы, --ip и --port отбрасываются.</string>
+    <string name="bye_dpi_unavailable">Для ByeDPI нужен Android 10 или новее.</string>
+    <string name="bye_dpi_storage_error">Не удалось прочитать или сохранить стратегии. Существующие данные не перезаписаны.</string>
+    <string name="bye_dpi_empty">Стратегий пока нет. Добавьте и выберите стратегию.</string>
+    <string name="bye_dpi_add">Добавить стратегию</string>
+    <string name="bye_dpi_edit">Изменить</string>
+    <string name="bye_dpi_delete">Удалить</string>
+    <string name="bye_dpi_confirm_delete">Удалить стратегию «%1$s»?</string>
+    <string name="bye_dpi_name">Название стратегии</string>
+    <string name="bye_dpi_arguments">Аргументы (без имени программы)</string>
+    <string name="bye_dpi_name_required">Введите название</string>
+    <string name="bye_dpi_reserved">Параметр %1$s зарезервирован для VPN.</string>
+    <string name="bye_dpi_invalid_arguments">Введите аргументы без управляющих символов, пустых аргументов и незакрытых кавычек (не более 256 аргументов / 8192 символов).</string>
     <string name="app_widget_name">v2rayNG</string>
     <string name="app_tile_name">v2rayNG</string>
     <string name="app_tile_first_use">Первое использование этой функции, пожалуйста, используйте приложение, чтобы добавить сервер</string>
@@ -16,6 +35,8 @@
     <string name="toast_permission_denied_notification">Разрешение на отображение уведомлений не получено</string>
     <string name="notification_action_more">Ещё…</string>
     <string name="toast_services_start">Запуск служб</string>
+    <string name="toast_awg_requires_vpn_mode">AmneziaWG работает только в режиме VPN</string>
+    <string name="server_lab_awg_obfuscation">Обфускация AmneziaWG (мусорные пакеты / заголовки)</string>
     <string name="toast_services_stop">Остановка служб</string>
     <string name="toast_services_success">Службы успешно запущены</string>
     <string name="toast_services_failure">Сбой при запуске служб</string>
@@ -38,6 +59,12 @@
     <string name="menu_item_import_config_manually_trojan">Ручной ввод Trojan</string>
     <string name="menu_item_import_config_manually_wireguard">Ручной ввод WireGuard</string>
     <string name="menu_item_import_config_manually_hysteria2">Ручной ввод Hysteria2</string>
+    <string name="menu_item_import_config_manually_amneziawg">Ручной ввод AmneziaWG</string>
+    <string name="menu_item_import_amnezia_key">Добавить подписку Amnezia</string>
+    <string name="menu_item_import_amnezia_key_hint">Ключ vpn:// или URL подписки</string>
+    <string name="menu_item_import_config_manually_ssh">Ручной ввод SSH-прокси</string>
+    <string name="menu_item_import_config_manually_warp">Ручной ввод Cloudflare WARP</string>
+    <string name="menu_item_import_config_manually_qwdtt">Ручной ввод qWDTT</string>
     <string name="del_config_comfirm">Подтверждаете удаление?</string>
     <string name="del_invalid_config_comfirm">Выполните проверку перед удалением! Подтверждаете удаление?</string>
     <string name="server_lab_remarks">Название</string>
@@ -90,8 +117,11 @@
     <string name="server_lab_local_mtu">MTU (необязательно, по умолчанию 1420)</string>
     <string name="toast_success">Успешно</string>
     <string name="toast_failure">Ошибка</string>
+    <string name="toast_amnezia_no_ping">В официальном клиенте Amnezia пинга нет</string>
+    <string name="toast_amnezia_premium_key">Не удалось получить конфиг через Amnezia gateway. Проверьте ключ, срок подписки и интернет.</string>
     <string name="toast_none_data">Ничего нет</string>
     <string name="toast_incorrect_protocol">Неправильный протокол</string>
+    <string name="toast_protocol_not_supported">Этот протокол не поддерживается ядром Xray</string>
     <string name="toast_decoding_failed">Невозможно декодировать</string>
     <string name="title_file_chooser">Выберите профиль</string>
     <string name="toast_require_file_manager">Установите файловый менеджер</string>
@@ -213,6 +243,44 @@
 
     <string name="title_pref_ip_api_url">Сервис проверки текущего соединения</string>
     <string name="summary_pref_ip_api_url">URL</string>
+    <string name="title_pref_geo_api_url">API определения гео (страна по IP)</string>
+    <string name="summary_pref_geo_api_url">Шаблон URL, {ip} заменяется на цель. Поддерживаются JSON API и cloudflare trace.</string>
+    <string name="title_pref_geo_api_pick">Выбрать известный geo API</string>
+    <string name="summary_pref_geo_api_pick">Готовые JSON-сервисы и Cloudflare trace</string>
+    <string name="title_pref_geo_api_test">Проверить geo API</string>
+    <string name="summary_pref_geo_api_test">Определить страну для 1.1.1.1 и показать результат</string>
+    <string name="title_card_settings">Карточки VPN</string>
+    <string name="title_card_text_size">Размер текста на карточках</string>
+    <string name="title_pref_profile_title_text_size">Размер названия профиля</string>
+    <string name="summary_pref_profile_title_text_size">Размер основного текста карточки (%d sp)</string>
+    <string name="title_pref_profile_details_text_size">Размер деталей и пинга</string>
+    <string name="summary_pref_profile_details_text_size">Размер текста типа, адреса, страны и пинга (%d sp)</string>
+    <string name="title_pref_profile_card_height">Высота карточек</string>
+    <string name="summary_pref_profile_card_height">Вертикальный размер карточки (%d dp)</string>
+    <string name="title_manage_buttons">Кнопки на карточках и меню</string>
+    <string name="summary_manage_buttons">Скрытие и показ кнопок на карточках VPN и пунктов меню</string>
+    <string name="manage_profile_buttons">Кнопки на карточках VPN</string>
+    <string name="btn_show_all_buttons">Показать все кнопки</string>
+    <string name="btn_hide_all_buttons">Скрыть все кнопки</string>
+    <string name="manage_menu_items">Пункты меню (три точки)</string>
+    <string name="title_check_locations">Проверить локации</string>
+    <string name="title_resolve_ip">Резолвить домены в IP</string>
+    <string name="message_resolve_ip">Резолвить домен каждого профиля в этой группе и подставить IP в конфиг?</string>
+    <string name="title_multi_whois">Мульти-whois</string>
+    <string name="title_multi_whois_done">Результаты whois (%1$d)</string>
+    <string name="title_whois">Whois</string>
+    <string name="search_hint">Название, адрес, параметр ссылки или whois из кэша…</string>
+    <string name="toast_checking_locations">Проверяю локации для %1$d профилей…</string>
+    <string name="toast_resolve_ip_done">Зарезолвлено и подставлено: %1$d</string>
+    <string name="toast_geo_api_client_only">Этот API умеет определять только ваш IP. Для профилей будет использован встроенный сервис.</string>
+    <string name="toast_geo_testing">Проверяю geo API…</string>
+    <string name="toast_geo_test_ok">Geo API: %1$s — %2$s</string>
+    <string name="toast_geo_test_failed">Geo API не вернул страну</string>
+    <string name="toast_no_profiles">Здесь нет профилей</string>
+    <string name="toast_no_domains">Нет доменов для резолва — во всех профилях уже IP</string>
+    <string name="toast_geo_done">Локации проверены: %1$d, не удалось: %2$d</string>
+    <string name="toast_whois_cached">Whois из кэша</string>
+    <string name="action_refresh">Обновить</string>
 
     <string name="title_pref_proxy_sharing_enabled">Разрешать соединения из LAN</string>
     <string name="summary_pref_proxy_sharing_enabled">Другие устройства могут подключаться, используя ваш IP-адрес, чтобы использовать локальный прокси. Используйте только в доверенной сети, чтобы избежать несанкционированного подключения.</string>
@@ -266,6 +334,11 @@
     <string name="summary_pref_auto_update_subscription">Автоматическое обновление подписок в фоновом режиме с указанным интервалом. В зависимости от устройства эта функция может работать не всегда.</string>
     <string name="title_pref_auto_update_interval">Интервал автообновления (минут, не менее 15)</string>
 
+    <string name="title_pref_ping_on_startup">Пинг при запуске</string>
+    <string name="summary_pref_ping_on_startup">Пингует все профили при открытии приложения (работает без подключения к VPN)</string>
+    <string name="title_pref_update_sub_on_startup">Автообновление при запуске</string>
+    <string name="summary_pref_update_sub_on_startup">Обновляет все подписки при открытии приложения</string>
+
     <string name="title_core_loglevel">Подробность ведения журнала</string>
     <string name="title_outbound_domain_resolve_method">Предопределение исходящего домена</string>
     <string name="title_mode">Режим</string>
@@ -288,7 +361,8 @@
     <string name="title_export_all">Экспорт профилей в буфер обмена</string>
     <string name="title_sub_setting">Подписки</string>
     <string name="sub_setting_remarks">Название</string>
-    <string name="sub_setting_url">URL (необязательно)</string>
+    <string name="sub_setting_url">URL или ключ Amnezia vpn:// (необязательно)</string>
+    <string name="sub_setting_amnezia_key">Ключ подписки Amnezia (vpn://)</string>
     <string name="sub_setting_user_agent">User Agent</string>
     <string name="sub_setting_filter">Название фильтра</string>
     <string name="sub_setting_enable">Использовать обновление</string>
@@ -346,14 +420,15 @@
     <string name="routing_settings_outbound_tag">Исходящее соединение</string>
 
     <string name="connection_test_pending">Проверить соединение</string>
-    <string name="connection_test_testing">❕ Проверка…</string>
+    <string name="connection_test_testing">Проверка…</string>
     <string name="connection_test_testing_count">Проверка профилей (%d)</string>
-    <string name="connection_test_available">✅ Пинг: %d мс</string>
-    <string name="connection_test_error">⚠️ Сбой проверки интернет-соединения: %s</string>
+    <string name="connection_test_available">Пинг: %d мс</string>
+    <string name="connection_test_error">Сбой проверки: %s</string>
     <string name="connection_test_fail">Интернет недоступен</string>
     <string name="connection_test_error_status_code">Код ошибки: #%d</string>
-    <string name="connection_connected">⚪ Подключено, нажмите для проверки пинга.</string>
-    <string name="connection_not_connected">⛔ Нет соединения</string>
+    <string name="connection_connected">Подключено, нажмите для проверки пинга</string>
+    <string name="connection_not_connected">Отключено</string>
+    <string name="connection_test_requires_vpn">Сначала подключитесь к серверу для проверки пинга</string>
     <string name="connection_runing_task_left">Запущено проверок: %s</string>
 
     <string name="import_subscription_success">Подписка импортирована</string>
@@ -449,4 +524,47 @@
         <item>WebDAV</item>
     </string-array>
 
+
+    <string name="prime_tab">Prime</string>
+    <string name="prime_heading">Подключите Prime</string>
+    <string name="prime_description">Узнайте о подписке Prime в нашем Telegram-канале.</string>
+    <string name="prime_button">Купить подписку</string>
+    <string name="prime_hint">Откроется Telegram-канал v2crackNG</string>
+    <string name="prime_price">75 ₽ / месяц</string>
+    <string name="prime_old_price">90 ₽ / месяц</string>
+    <string name="subscription_update_in_progress">Обновление подписки…</string>
+    <string name="welcome_title">Добро пожаловать в v2crackNG</string>
+    <string name="welcome_language_desc">Настроим приложение под вас. Для начала выберите язык.</string>
+    <string name="welcome_system">Как в системе</string>
+    <string name="welcome_layout_title">Как вам удобнее?</string>
+    <string name="welcome_layout_desc">Выберите шрифт и вид списка. Настройки можно изменить позже.</string>
+    <string name="welcome_font">ШРИФТ</string>
+    <string name="welcome_font_sample">Ваши профили — ваш стиль</string>
+    <string name="welcome_columns">ВИД ПРОФИЛЕЙ</string>
+    <string name="welcome_two_columns">Два столбца</string>
+    <string name="welcome_one_column">Один столбец</string>
+    <string name="welcome_compact">Больше профилей на экране</string>
+    <string name="welcome_roomy">Больше места для деталей</string>
+    <string name="welcome_themes_title">Выберите атмосферу</string>
+    <string name="welcome_themes_desc">Каждая тема включает обои и настройки карточек.</string>
+    <string name="welcome_theme_classic">Классика · без обоев</string>
+    <string name="welcome_theme_forest">Туманный лес</string>
+    <string name="welcome_theme_sunset">Закат в горах</string>
+    <string name="welcome_theme_anime">Аниме · сумерки</string>
+    <string name="welcome_next">Продолжить</string>
+    <string name="welcome_finish">Готово</string>
+    <string name="welcome_back">Назад</string>
+    <string name="welcome_theme_settings">Готовые темы</string>
+    <string name="welcome_theme_settings_summary">Выбрать обои и оформление карточек</string>
+    <string name="profile_favorite">Избранное</string>
+    <string name="profile_test_remaining">Осталось проверить: %d</string>
+    <string name="byedpi_split_title">ByeDPI вместе с Xray VPN</string>
+    <string name="byedpi_split_summary">Выбранные домены идут через ByeDPI и видят ваш обычный IP. Остальной трафик следует правилам VPN-профиля. Используется выбранная стратегия ByeDPI. Изменения вступят в силу после переподключения.</string>
+    <string name="byedpi_split_domains">Домены для ByeDPI</string>
+    <string name="byedpi_split_domains_help">Разделяйте домены запятыми или пробелами. Поддомены включаются автоматически.</string>
+    <string name="byedpi_split_invalid">Укажите имена доменов без URL и портов.</string>
+    <string name="byedpi_split_regex">Regex доменов (для продвинутых)</string>
+    <string name="byedpi_split_regex_help">Введите по одному выражению RE2 на строку. Пример: (^|[.])googlevideo[.]com$</string>
+    <string name="byedpi_split_regex_invalid">Некорректное выражение RE2. Проверки окружения и обратные ссылки не поддерживаются.</string>
+    <string name="byedpi_split_empty">Оставьте хотя бы один домен или regex.</string>
 </resources>

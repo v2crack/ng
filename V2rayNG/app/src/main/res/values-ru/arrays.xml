@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="profile_button_labels">
+        <item>Закрепить (избранное)</item>
+        <item>Загрузить в облако</item>
+        <item>Поделиться</item>
+        <item>Изменить (редактировать)</item>
+        <item>Удалить</item>
+        <item>Whois (информация об адресе)</item>
+        <item>Меню «три точки» (в 2 колонках)</item>
+        <item>Проверить локацию</item>
+    </string-array>
+    <string-array name="menu_item_labels">
+        <item>Поиск</item>
+        <item>Добавить конфиг</item>
+        <item>Обновить подписку</item>
+        <item>Реальный пинг (все)</item>
+        <item>Реальный пинг x5</item>
+        <item>Реальный пинг x10</item>
+        <item>Реальный пинг x30</item>
+        <item>Проверить локации</item>
+        <item>Резолв доменов в IP</item>
+        <item>Мульти-whois</item>
+        <item>Сортировка по результатам</item>
+        <item>Найти выбранный конфиг</item>
+        <item>Экспортировать все</item>
+        <item>Перезапустить сервис</item>
+        <item>Удалить дубликаты</item>
+        <item>Удалить невалидные</item>
+        <item>Удалить все</item>
+    </string-array>
+</resources>

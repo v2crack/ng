@@ -78,6 +78,11 @@ class MmkvPreferenceDataStore : PreferenceDataStore() {
         AppConfig.PREF_CUSTOM_BACKGROUND_URI,
         AppConfig.PREF_CUSTOM_BACKGROUND_PICK,
         AppConfig.PREF_CUSTOM_BACKGROUND_BLUR,
+        AppConfig.PREF_PANEL_BLUR_ENABLED,
+        AppConfig.PREF_PANEL_TRANSPARENCY,
+        AppConfig.PREF_PANEL_BLUR_STRENGTH,
+        AppConfig.PREF_DYNAMIC_COLORS_ENABLED,
+        AppConfig.PREF_DYNAMIC_COLORS_FROM_BACKGROUND,
         AppConfig.PREF_CUSTOM_FONT,
         AppConfig.PREF_CUSTOM_FONT_PATH,
         AppConfig.PREF_CUSTOM_FONT_NAME,
@@ -85,6 +90,14 @@ class MmkvPreferenceDataStore : PreferenceDataStore() {
         AppConfig.PREF_UI_MODE_NIGHT,
         AppConfig.PREF_LANGUAGE,
         AppConfig.PREF_LOGLEVEL,
+        AppConfig.PREF_PROFILE_TITLE_TEXT_SIZE,
+        AppConfig.PREF_PROFILE_DETAILS_TEXT_SIZE,
+        AppConfig.PREF_PROFILE_CARD_HEIGHT,
+        AppConfig.PREF_PROFILE_BUTTONS,
+        AppConfig.PREF_MENU_ITEMS,
+        // Read once when the app opens: toggling them must not restart a running tunnel.
+        AppConfig.PREF_PING_ON_STARTUP,
+        AppConfig.PREF_UPDATE_SUB_ON_STARTUP,
     )
 
     // Internal helper: notify other modules about setting changes

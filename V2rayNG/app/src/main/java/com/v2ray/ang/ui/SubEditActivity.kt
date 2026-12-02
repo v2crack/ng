@@ -12,6 +12,7 @@ import com.v2ray.ang.databinding.ActivitySubEditBinding
 import com.v2ray.ang.dto.SubscriptionItem
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastSuccess
+import com.v2ray.ang.fmt.AmneziaFmt
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
@@ -76,8 +77,8 @@ class SubEditActivity : BaseActivity() {
     private fun saveServer(): Boolean {
         val subItem = MmkvManager.decodeSubscription(editSubId) ?: SubscriptionItem()
 
-        subItem.remarks = binding.etRemarks.text.toString()
-        subItem.url = binding.etUrl.text.toString()
+        subItem.remarks = binding.etRemarks.text.toString().trim()
+        subItem.url = com.v2ray.ang.handler.PrimeSubscription.normalize(binding.etUrl.text.toString())
         subItem.userAgent = binding.etUserAgent.text.toString()
         subItem.filter = binding.etFilter.text.toString()
         subItem.enabled = binding.chkEnable.isChecked
@@ -90,7 +91,7 @@ class SubEditActivity : BaseActivity() {
             toast(R.string.sub_setting_remarks)
             return false
         }
-        if (subItem.url.isNotEmpty()) {
+        if (subItem.url.isNotEmpty() && !AmneziaFmt.isVpnKey(subItem.url)) {
             if (!Utils.isValidUrl(subItem.url)) {
                 toast(R.string.toast_invalid_url)
                 return false

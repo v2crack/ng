@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bye_dpi_ui_info">О ByeDPI</string>
+    <string name="bye_dpi_ui_action_description">%1$s: %2$s</string>
+    <string name="bye_dpi_ui_favorite">Добавить в избранное</string>
+    <string name="bye_dpi_ui_unfavorite">Убрать из избранного</string>
+    <string name="bye_dpi_ui_arguments_help">Введите аргументы, можно вставить команду из ByeByeDPI целиком: имя программы, --ip и --port отбрасываются, {sni} подставляется автоматически.</string>
+    <string name="bye_dpi_ui_lists_help">Доступные {list:…}: %1$s.</string>
+    <string name="bye_dpi_ui_unknown_list">Неизвестный список доменов «%1$s».</string>
+    <string name="bye_dpi_clipboard">Вставить стратегию из буфера обмена</string>
+    <string name="bye_dpi_clipboard_empty">В буфере обмена нет стратегии</string>
+    <string name="bye_dpi_clipboard_title">Стратегия из буфера обмена</string>
+    <string name="bye_dpi_clipboard_message">Добавить эту стратегию из буфера обмена?\n\n%1$s</string>
+    <string name="bye_dpi_clipboard_add">Добавить</string>
+    <string name="bye_dpi_clipboard_default_name">Из буфера обмена</string>
+    <string name="bye_dpi_clipboard_saved">Стратегия добавлена</string>
+    <string name="bye_dpi_add_confirm">Подтвердить стратегию</string>
+    <string name="bye_dpi_add_cancelled">Стратегия не добавлена</string>
+    <string name="bye_dpi_sub_row_summary">Стратегий: %1$d</string>
+    <string name="bye_dpi_ping_pill">Проверить пинг стратегий</string>
+    <string name="bye_dpi_info_text">ByeDPI доступен на Android 10 и выше. Чтобы запустить его отдельно, выберите стратегию на этой вкладке и нажмите кнопку подключения. Сайты увидят ваш обычный IP. В этом режиме UDP и QUIC не поддерживаются.\n\n«ByeDPI вместе с Xray VPN» по умолчанию выключен. Когда включите его, подключите профиль Xray на вкладке подписки. TCP-соединения с доменами из списка или по regex пойдут через ByeDPI. Для этих совпадений UDP блокируется, чтобы приложения могли попробовать TCP. Остальной трафик следует правилам VPN-профиля.\n\nЗдесь можно протестировать стратегии на выбранном сайте. Перед проверкой отключите VPN. Команды ByeByeDPI можно вставлять в редактор стратегий.</string>
+</resources>

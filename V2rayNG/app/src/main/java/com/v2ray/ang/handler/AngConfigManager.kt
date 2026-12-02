@@ -2,24 +2,29 @@ package com.v2ray.ang.handler
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import android.text.TextUtils
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.HY2
-import com.v2ray.ang.R
 import com.v2ray.ang.dto.ProfileItem
 import com.v2ray.ang.dto.SubscriptionCache
 import com.v2ray.ang.dto.SubscriptionItem
 import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.fmt.AmneziaFmt
+import com.v2ray.ang.fmt.AmneziaWgFmt
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
 import com.v2ray.ang.fmt.PolicyGroupFmt
+import com.v2ray.ang.fmt.QwdttFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
 import com.v2ray.ang.fmt.SocksFmt
+import com.v2ray.ang.fmt.SshFmt
 import com.v2ray.ang.fmt.TrojanFmt
 import com.v2ray.ang.fmt.VlessFmt
 import com.v2ray.ang.fmt.VmessFmt
+import com.v2ray.ang.fmt.WarpFmt
 import com.v2ray.ang.fmt.WireguardFmt
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
@@ -34,6 +39,7 @@ import java.nio.charset.StandardCharsets
 import java.util.Base64
 
 object AngConfigManager {
+    private const val DEFAULT_SUBSCRIPTION_USER_AGENT = "Happ/4.10.1"
 
 
     /**
@@ -173,6 +179,10 @@ object AngConfigManager {
                 EConfigType.WIREGUARD -> WireguardFmt.toUri(config)
                 EConfigType.HYSTERIA2 -> Hysteria2Fmt.toUri(config)
                 EConfigType.POLICYGROUP -> PolicyGroupFmt.toUri(config)
+                EConfigType.AMNEZIAWG -> AmneziaWgFmt.toUri(config)
+                EConfigType.SSH -> SshFmt.toUri(config)
+                EConfigType.WARP -> WarpFmt.toUri(config)
+                EConfigType.QWDTT -> QwdttFmt.toUri(config)
                 else -> ""
             }
         } catch (e: Exception) {
@@ -199,8 +209,9 @@ object AngConfigManager {
             servers.lines()
                 .distinct()
                 .forEach { str ->
-                    if (Utils.isValidSubUrl(str)) {
-                        count += importUrlAsSubscription(str)
+                    val url = PrimeSubscription.normalize(str)
+                    if (Utils.isValidSubUrl(url)) {
+                        count += importUrlAsSubscription(url)
                     }
                 }
             return count
@@ -217,13 +228,38 @@ object AngConfigManager {
      * @return The number of subscriptions parsed.
      */
 fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int, Int> {
+    // An Amnezia `vpn://` key is a whole subscription: keep it as one group so
+    // that pressing "update" re-applies the key and its containers later.
+    val amneziaKey = server?.trim()
+    if (amneziaKey != null && AmneziaFmt.isVpnKey(amneziaKey)) {
+        val preview = AmneziaFmt.parse(amneziaKey)
+        if (preview.profiles.isNotEmpty()) {
+            var cached = MmkvManager.decodeSubscriptions()
+                .firstOrNull { it.subscription.url == amneziaKey }
+            if (cached == null) {
+                val subItem = SubscriptionItem(
+                    remarks = preview.title?.ifBlank { "Amnezia" } ?: "Amnezia",
+                    url = amneziaKey,
+                )
+                MmkvManager.encodeSubscription("", subItem)
+                cached = MmkvManager.decodeSubscriptions()
+                    .firstOrNull { it.subscription.url == amneziaKey }
+            }
+            val result = cached?.let { updateConfigViaSub(it) } ?: SubscriptionUpdateResult()
+            return result.configCount to if (result.successCount > 0) 1 else 0
+        }
+        if (preview.premiumKey) {
+            return importAmneziaPremium(amneziaKey)
+        }
+        return 0 to 0
+    }
+
     // ===== ПРОВЕРКА СКРЫТОЙ ПОДПИСКИ =====
     if (server != null && server.startsWith("vless://") && server.contains("data=")) {
         try {
             val hiddenResult = parseHiddenSubscriptionFromVless(server, subid)
             if (hiddenResult == true) {
-                // ✅ ВОЗВРАЩАЕМ count = 1, ЧТОБЫ UI ПОКАЗАЛ УСПЕХ!
-                return Pair(1, 0)  // ← ИЗМЕНИТЬ НА 1!
+                return Pair(1, 0)
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to parse hidden subscription", e)
@@ -251,6 +287,354 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
 }
 
     /**
+     * The gateway serves both VLESS and AmneziaWG for a Premium key. Use the
+     * protocol requested by the key first and, for non-AWG keys, fall back to
+     * AWG (UDP often works when VLESS endpoints are filtered). Cached device
+     * keys are only reused for AWG requests.
+     */
+    private fun fetchGatewayConfigs(
+        info: AmneziaGateway.KeyInfo,
+        subItem: SubscriptionItem,
+    ): List<AmneziaGateway.FetchResult> {
+        val cachedPrivate = subItem.amneziaPrivateKey
+            ?.takeIf { it.length == 44 && it.endsWith("=") && !it.contains("-") }
+        val cachedPublicRaw = subItem.amneziaPublicKey?.takeIf { it.isNotBlank() }
+        val cachedAwgPublic = cachedPublicRaw
+            ?.takeIf { it.length == 44 && it.endsWith("=") && !it.contains("-") }
+        // A non-AWG key is a UUID (or another opaque id), never the 44-char
+        // base64 WireGuard public key.
+        val cachedOtherPublic = cachedPublicRaw?.takeIf { it != cachedAwgPublic }
+
+        // Try the protocol advertised by the key first. AWG is only a fallback
+        // for keys that ask for something else; the previous code silently
+        // replaced e.g. VLESS with AWG on every update.
+        val attempts = buildList {
+            add(info)
+            if (!info.serviceProtocol.equals("awg", ignoreCase = true)) {
+                add(info.copy(serviceProtocol = "awg"))
+            }
+        }
+        attempts.forEach { candidate ->
+            val isAwg = candidate.serviceProtocol.equals("awg", ignoreCase = true)
+            try {
+                val results = AmneziaGateway.fetchAllConfigs(
+                    candidate,
+                    if (isAwg) cachedPrivate else null,
+                    if (isAwg) cachedAwgPublic else cachedOtherPublic,
+                )
+                if (results.isNotEmpty()) return results
+            } catch (e: Exception) {
+                LogUtil.w(
+                    AppConfig.TAG,
+                    "Amnezia gateway ${candidate.serviceProtocol} fetch failed: ${e.message}"
+                )
+            }
+        }
+        return emptyList()
+    }
+
+    /**
+     * Imports a Premium/Free gateway key. The key itself has no server configs:
+     * they are fetched from Amnezia's gateway and the generated device keys are
+     * kept in [SubscriptionItem] so later updates do not look like new devices.
+     */
+    private fun importAmneziaPremium(rawKey: String): Pair<Int, Int> {
+        val info = AmneziaGateway.parseKey(rawKey) ?: return 0 to 0
+        var cached = MmkvManager.decodeSubscriptions()
+            .firstOrNull { it.subscription.url == rawKey }
+        val subItem = cached?.subscription ?: SubscriptionItem(
+            remarks = info.name,
+            url = rawKey,
+            autoUpdate = true,
+        )
+        subItem.amneziaServiceType = info.serviceType
+        subItem.amneziaServiceProtocol = info.serviceProtocol
+        subItem.amneziaUserCountryCode = info.userCountryCode
+
+        val fetched = try {
+            fetchGatewayConfigs(info, subItem)
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Amnezia gateway import failed: ${e.message}")
+            return 0 to 0
+        }
+        val first = fetched.firstOrNull() ?: return 0 to 0
+        subItem.amneziaPrivateKey = first.privateKey
+        subItem.amneziaPublicKey = first.publicKey
+        subItem.amneziaServiceProtocol = first.serviceProtocol
+
+        if (cached == null) {
+            MmkvManager.encodeSubscription("", subItem)
+            cached = MmkvManager.decodeSubscriptions()
+                .firstOrNull { it.subscription.url == rawKey }
+        } else {
+            MmkvManager.encodeSubscription(cached.guid, subItem)
+        }
+        val guid = cached?.guid ?: return 0 to 0
+
+        val profiles = buildAmneziaGatewayProfiles(fetched, info.name)
+        if (profiles.isEmpty()) {
+            LogUtil.e(AppConfig.TAG, "Amnezia gateway returned no profiles")
+            return 0 to 0
+        }
+        val count = saveAmneziaProfiles(profiles, guid, subItem, append = false)
+        if (count <= 0) return 0 to 0
+
+        subItem.lastUpdated = System.currentTimeMillis()
+        MmkvManager.encodeSubscription(guid, subItem)
+        LogUtil.i(AppConfig.TAG, "Amnezia gateway subscription imported: ${subItem.remarks}, $count configs")
+        return count to 1
+    }
+
+    /**
+     * Re-fetches a Premium/Free subscription from the gateway. Old profiles
+     * stay in place if the request fails, so a temporary network error does
+     * not empty the group.
+     */
+    private fun updateAmneziaPremium(cache: SubscriptionCache, cancellation: SubscriptionUpdateCancellation? = null): SubscriptionUpdateResult {
+        val subItem = cache.subscription
+        val info = AmneziaGateway.parseKey(subItem.url) ?: return SubscriptionUpdateResult(failureCount = 1)
+        subItem.amneziaServiceType = info.serviceType
+        subItem.amneziaServiceProtocol = info.serviceProtocol
+        subItem.amneziaUserCountryCode = info.userCountryCode
+
+        val fetched = try {
+            fetchGatewayConfigs(info, subItem)
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Amnezia gateway update failed: ${e.message}")
+            return SubscriptionUpdateResult(failureCount = 1)
+        }
+        cancellation?.check()
+        val first = fetched.firstOrNull() ?: return SubscriptionUpdateResult(failureCount = 1)
+        val profiles = buildAmneziaGatewayProfiles(fetched, info.name)
+        if (profiles.isEmpty()) {
+            LogUtil.e(AppConfig.TAG, "Amnezia gateway update returned no profiles")
+            return SubscriptionUpdateResult(failureCount = 1)
+        }
+
+        val count = saveAmneziaProfiles(profiles, cache.guid, subItem, append = false)
+        if (count <= 0) return SubscriptionUpdateResult(failureCount = 1)
+
+        subItem.amneziaPrivateKey = first.privateKey
+        subItem.amneziaPublicKey = first.publicKey
+        subItem.amneziaServiceProtocol = first.serviceProtocol
+        if (subItem.remarks.isBlank()) subItem.remarks = info.name
+        subItem.lastUpdated = System.currentTimeMillis()
+        MmkvManager.encodeSubscription(cache.guid, subItem)
+        LogUtil.i(AppConfig.TAG, "Amnezia gateway subscription updated: ${subItem.remarks}, $count configs")
+        return SubscriptionUpdateResult(configCount = count, successCount = 1)
+    }
+
+    private fun buildAmneziaGatewayProfiles(
+        results: List<AmneziaGateway.FetchResult>,
+        baseName: String,
+    ): List<AmneziaFmt.ParsedProfile> {
+        val out = mutableListOf<AmneziaFmt.ParsedProfile>()
+        for (result in results) {
+            val location = result.countryName.ifBlank { result.countryCode }
+            val label = if (location.isBlank()) baseName else "$baseName · $location"
+            val parsed = AmneziaFmt.parseDecodedPayload(result.configText, label)
+            parsed.profiles.forEach { profile ->
+                if (profile.profile.remarks.isBlank()) profile.profile.remarks = label
+                val raw = profile.rawConfig
+                out += if (raw != null) {
+                    profile.copy(
+                        rawConfig = prepareGatewayConfig(raw, result.auxOutbounds, result.dnsConfig)
+                    )
+                } else {
+                    profile
+                }
+            }
+        }
+        return out
+    }
+
+    /** Test seam for [prepareGatewayConfig]. */
+    internal fun prepareGatewayConfigForTest(
+        rawConfig: String,
+        auxOutbounds: List<String>,
+        dnsConfig: String? = null,
+    ): String = prepareGatewayConfig(rawConfig, auxOutbounds, dnsConfig)
+
+    /**
+     * Makes a gateway config self-contained without changing how it works.
+     *
+     * The gateway returns what its own client runs: DNS from the provider's internal resolver
+     * (`100.64.0.1:5353`), plus outbounds that reference helper tags by name. Location configs
+     * usually ship without the helper definitions, so every reference is checked and either the
+     * missing outbound is copied in from the default config or the reference is removed - Xray
+     * refuses to start when a `dialerProxy`/rule points at a tag that does not exist.
+     *
+     * The DNS section and routing rules are deliberately left alone: replacing the internal
+     * resolver with `tcp://1.1.1.1` sent DNS outside the tunnel, where provider networks drop it.
+     *
+     * [auxOutbounds] are the helper outbounds (`proxy-relay`, `proxy-google`, ...) of the
+     * default config, as raw JSON.
+     */
+    private fun prepareGatewayConfig(
+        rawConfig: String,
+        auxOutbounds: List<String>,
+        dnsConfig: String? = null,
+    ): String {
+        return try {
+            val root = JSONObject(rawConfig)
+            val outbounds = root.optJSONArray("outbounds")
+                ?: JSONArray().also { root.put("outbounds", it) }
+
+            // Locations that ship without a DNS section resolve through the VPN's configured
+            // resolver, which may not exist in the provider network. Reuse the default config's
+            // internal resolver instead; it is reachable through the tunnel.
+            if (!root.has("dns") && !dnsConfig.isNullOrBlank()) {
+                try {
+                    root.put("dns", JSONObject(dnsConfig))
+                } catch (e: Exception) {
+                    Log.w(AppConfig.TAG, "Amnezia gateway default DNS is not valid JSON", e)
+                }
+            }
+
+            val byTag = mutableMapOf<String, JSONObject>()
+            for (i in 0 until outbounds.length()) {
+                val outbound = outbounds.optJSONObject(i) ?: continue
+                val tag = outbound.optString("tag").trim()
+                if (tag.isNotEmpty()) byTag[tag] = outbound
+            }
+            val auxByTag = mutableMapOf<String, JSONObject>()
+            auxOutbounds.forEach { text ->
+                val outbound = try {
+                    JSONObject(text)
+                } catch (_: Exception) {
+                    null
+                } ?: return@forEach
+                val tag = outbound.optString("tag").trim()
+                if (tag.isNotEmpty()) auxByTag[tag] = outbound
+            }
+
+            fun ensureOutbound(tag: String): Boolean {
+                if (byTag.containsKey(tag)) return true
+                val aux = auxByTag[tag]
+                if (aux != null) {
+                    outbounds.put(aux)
+                    byTag[tag] = aux
+                    return true
+                }
+                if (tag == "dns-out") {
+                    val created = JSONObject().apply {
+                        put("tag", "dns-out")
+                        put("protocol", "dns")
+                    }
+                    outbounds.put(created)
+                    byTag[tag] = created
+                    return true
+                }
+                if (tag == "block") {
+                    val created = JSONObject().apply {
+                        put("tag", "block")
+                        put("protocol", "blackhole")
+                    }
+                    outbounds.put(created)
+                    byTag[tag] = created
+                    return true
+                }
+                if (tag == "direct") {
+                    val created = JSONObject().apply {
+                        put("tag", "direct")
+                        put("protocol", "freedom")
+                    }
+                    outbounds.put(created)
+                    byTag[tag] = created
+                    return true
+                }
+                return false
+            }
+
+            // Helper outbounds referenced by any outbound's dialerProxy.
+            for (i in 0 until outbounds.length()) {
+                val outbound = outbounds.optJSONObject(i) ?: continue
+                val stream = outbound.optJSONObject("streamSettings") ?: continue
+                val sockopt = stream.optJSONObject("sockopt") ?: continue
+                val dialer = sockopt.optString("dialerProxy").trim()
+                if (dialer.isEmpty()) continue
+                if (!ensureOutbound(dialer)) {
+                    // A dangling reference would make Xray reject the whole config.
+                    sockopt.remove("dialerProxy")
+                    Log.w(
+                        AppConfig.TAG,
+                        "Amnezia gateway config referenced unknown outbound '$dialer', reference removed"
+                    )
+                }
+            }
+
+            // Rules and balancers must point at outbounds that exist as well.
+            val routing = root.optJSONObject("routing")
+            val rules = routing?.optJSONArray("rules")
+            if (rules != null) {
+                var index = 0
+                while (index < rules.length()) {
+                    val rule = rules.optJSONObject(index)
+                    val tag = rule?.optString("outboundTag").orEmpty().trim()
+                    if (tag.isEmpty() || ensureOutbound(tag)) {
+                        index++
+                        continue
+                    }
+                    Log.w(
+                        AppConfig.TAG,
+                        "Amnezia gateway rule referenced unknown outbound '$tag', rule dropped"
+                    )
+                    rules.remove(index)
+                }
+            }
+            val balancers = routing?.optJSONArray("balancers")
+            val fallback = "proxy"
+            if (balancers != null) {
+                for (i in 0 until balancers.length()) {
+                    val balancer = balancers.optJSONObject(i) ?: continue
+                    val tag = balancer.optString("fallbackTag").trim()
+                    if (tag.isNotEmpty() && !ensureOutbound(tag)) {
+                        balancer.put("fallbackTag", fallback)
+                    }
+                }
+            }
+
+            root.toString()
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to prepare gateway config", e)
+            rawConfig
+        }
+    }
+
+    private fun saveAmneziaProfiles(
+        profiles: List<AmneziaFmt.ParsedProfile>,
+        subid: String,
+        subItem: SubscriptionItem?,
+        append: Boolean,
+    ): Int {
+        val removedSelected = if (subid.isNotBlank() && !append) {
+            MmkvManager.getSelectServer()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { MmkvManager.decodeServerConfig(it) }
+                ?.takeIf { it.subscriptionId == subid }
+        } else {
+            null
+        }
+
+        val configs = mutableListOf<ParsedConfig>()
+        profiles.forEach { parsed ->
+            val config = parsed.profile
+            if (!matchesSubscriptionFilter(config, subItem)) return@forEach
+            val rawConfig = parsed.rawConfig
+            config.subscriptionId = subid
+            config.description = generateDescription(config)
+            configs.add(ParsedConfig(config, rawConfig))
+        }
+        if (configs.isEmpty()) return 0
+
+        if (!append) MmkvManager.removeServerViaSubid(subid)
+        val keyToProfile = batchSaveConfigs(configs, subid)
+        findMatchedProfileKey(keyToProfile, removedSelected)?.let { MmkvManager.setSelectServer(it) }
+        return configs.size
+    }
+
+
+    /**
      * Parses a batch of configurations.
      *
      * @param servers The servers string.
@@ -258,6 +642,12 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
      * @param append Whether to append the configurations.
      * @return The number of configurations parsed.
      */
+    /** One profile plus the raw config that must be stored for CUSTOM profiles. */
+    private data class ParsedConfig(
+        val profile: ProfileItem,
+        val rawConfig: String? = null,
+    )
+
     private fun parseBatchConfig(servers: String?, subid: String, append: Boolean): Int {
         try {
             if (servers == null) {
@@ -276,16 +666,43 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
             val subItem = MmkvManager.decodeSubscription(subid)
 
             // Parse all configs first (no I/O during parsing)
-            val configs = mutableListOf<ProfileItem>()
-            servers.lines()
-                .distinct()
-                .reversed()
-                .forEach {
-                    val config = parseConfig(it, subid, subItem)
-                    if (config != null) {
-                        configs.add(config)
-                    }
+            val configs = mutableListOf<ParsedConfig>()
+
+            // An Amnezia subscription body is one vpn:// key, a list of keys or a
+            // compressed containers JSON. It expands to several profiles at once.
+            val amnezia = AmneziaFmt.parse(servers)
+            if (amnezia.profiles.isNotEmpty()) {
+                amnezia.profiles.forEach { parsed ->
+                    val config = parsed.profile
+                    if (!matchesSubscriptionFilter(config, subItem)) return@forEach
+                    config.subscriptionId = subid
+                    config.description = generateDescription(config)
+                    configs.add(ParsedConfig(config, parsed.rawConfig))
                 }
+            } else {
+                servers.lines()
+                    .distinct()
+                    .reversed()
+                    .forEach { line ->
+                        // A mixed body (e.g. one vpn:// key next to regular
+                        // links) still expands every container of the key.
+                        val vpn = if (AmneziaFmt.isVpnKey(line)) AmneziaFmt.parse(line) else null
+                        if (vpn?.profiles?.isNotEmpty() == true) {
+                            vpn.profiles.forEach { parsed ->
+                                val config = parsed.profile
+                                if (!matchesSubscriptionFilter(config, subItem)) return@forEach
+                                config.subscriptionId = subid
+                                config.description = generateDescription(config)
+                                configs.add(ParsedConfig(config, parsed.rawConfig))
+                            }
+                        } else {
+                            val config = parseConfig(line, subid, subItem)
+                            if (config != null) {
+                                configs.add(ParsedConfig(config))
+                            }
+                        }
+                    }
+            }
 
             // Batch save all parsed configs (only one serverList read/write)
             if (configs.isNotEmpty()) {
@@ -304,25 +721,42 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
         return 0
     }
 
+    private fun matchesSubscriptionFilter(config: ProfileItem, subItem: SubscriptionItem?): Boolean {
+        if (subItem?.filter.isNotNullEmpty() && config.remarks.isNotNullEmpty()) {
+            return try {
+                Regex(pattern = subItem?.filter.orEmpty())
+                    .containsMatchIn(input = config.remarks)
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Invalid subscription filter", e)
+                true
+            }
+        }
+        return true
+    }
+
     /**
      * Batch save configurations to reduce serverList read/write operations.
      * Reads serverList once, saves all configs, then writes serverList once.
      *
-     * @param configs The list of ProfileItem to save.
+     * @param configs The list of parsed profiles to save.
      * @param subid The subscription ID.
      * @return Map of generated keys to their corresponding ProfileItem.
      */
-    private fun batchSaveConfigs(configs: List<ProfileItem>, subid: String): Map<String, ProfileItem> {
+    private fun batchSaveConfigs(configs: List<ParsedConfig>, subid: String): Map<String, ProfileItem> {
         val keyToProfile = mutableMapOf<String, ProfileItem>()
 
         // Read serverList once
         val serverList = MmkvManager.decodeServerList(subid)
         var needSetSelected = MmkvManager.getSelectServer().isNullOrBlank()
 
-        configs.forEach { config ->
+        configs.forEach { parsed ->
+            val config = parsed.profile
             val key = Utils.getUuid()
             // Save profile directly without updating serverList
             MmkvManager.encodeProfileDirect(key, JsonUtil.toJson(config))
+            parsed.rawConfig?.takeIf { it.isNotBlank() }?.let { raw ->
+                MmkvManager.encodeServerRaw(key, raw)
+            }
 
             if (!serverList.contains(key)) {
                 serverList.add(0, key)
@@ -420,7 +854,7 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
                     }
                     var count = 0
                     for (srv in serverList.reversed()) {
-                        val config = CustomFmt.parse(JsonUtil.toJson(srv)) ?: continue
+                        val config = CustomFmt.parse(JsonUtil.toJson(srv))
                         config.subscriptionId = subid
                         config.description = generateDescription(config)
                         val key = MmkvManager.encodeServerConfig("", config)
@@ -435,7 +869,7 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
 
             try {
                 // For compatibility
-                val config = CustomFmt.parse(server) ?: return 0
+                val config = CustomFmt.parse(server)
                 config.subscriptionId = subid
                 config.description = generateDescription(config)
                 if (!append) {
@@ -450,7 +884,13 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
             return 0
         } else if (server.startsWith("[Interface]") && server.contains("[Peer]")) {
             try {
-                val config = WireguardFmt.parseWireguardConfFile(server) ?: return R.string.toast_incorrect_protocol
+                // A WireGuard file with obfuscation keys is an AmneziaWG one.
+                val isAmnezia = server.contains(Regex("(?im)^\\s*(jc|jmin|jmax|s1|s2|s3|s4|h1|h2|h3|h4|i1|i2|i3|i4|i5|headerprotectionkey|contentpaddingaddition|rekeyaftertime)\\s*="))
+                val config = if (isAmnezia) {
+                    AmneziaWgFmt.parseAwgConfFile(server)
+                } else {
+                    WireguardFmt.parseWireguardConfFile(server)
+                }
                 config.description = generateDescription(config)
                 if (!append) {
                     MmkvManager.removeServerViaSubid(subid)
@@ -468,8 +908,10 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
     }
 
     /**
-     * Parses the configuration from a QR code or string.
-     * Only parses and returns ProfileItem, does not save.
+     * Parses one configuration from a QR code or a text line.
+     *
+     * VLESS links with a `data=` parameter are additionally checked for a
+     * hidden subscription; that path may perform network I/O and save profiles.
      *
      * @param str The configuration string.
      * @param subid The subscription ID.
@@ -485,8 +927,13 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
             if (str == null || TextUtils.isEmpty(str)) {
                 return null
             }
-            LogUtil.e(AppConfig.TAG, "AAAA CHECKING IF HIDDEN SUB")
-            LogUtil.e(AppConfig.TAG, str)
+            if (AmneziaFmt.isVpnKey(str)) {
+                val config = AmneziaFmt.parse(str).profiles.firstOrNull()?.profile ?: return null
+                if (!matchesSubscriptionFilter(config, subItem)) return null
+                config.subscriptionId = subid
+                config.description = generateDescription(config)
+                return config
+            }
             // Check for hidden subscription in VLESS links with data parameter
             if (str.startsWith(EConfigType.VLESS.protocolScheme)) {
                 val hiddenSubResult = parseHiddenSubscriptionFromVless(str, subid)
@@ -495,7 +942,6 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
                     return null
                 }
             }
-            LogUtil.e(AppConfig.TAG, "AAAA IT'S NOT HIDDEN SUB")
             val config = if (str.startsWith(EConfigType.VMESS.protocolScheme)) {
                 VmessFmt.parse(str)
             } else if (str.startsWith(EConfigType.SHADOWSOCKS.protocolScheme)) {
@@ -510,6 +956,14 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
                 WireguardFmt.parse(str)
             } else if (str.startsWith(EConfigType.HYSTERIA2.protocolScheme) || str.startsWith(HY2)) {
                 Hysteria2Fmt.parse(str)
+            } else if (str.startsWith(AppConfig.AMNEZIAWG) || str.startsWith(AppConfig.AWG)) {
+                AmneziaWgFmt.parse(str)
+            } else if (str.startsWith(AppConfig.SSH)) {
+                SshFmt.parse(str)
+            } else if (str.startsWith(AppConfig.WARP)) {
+                WarpFmt.parse(str)
+            } else if (str.startsWith(AppConfig.QWDTT) || str.startsWith(AppConfig.WDTT)) {
+                QwdttFmt.parse(str)
             } else if (str.startsWith(EConfigType.POLICYGROUP.protocolScheme) || str.startsWith(AppConfig.GROUP)) {
                 PolicyGroupFmt.parse(str)
             } else {
@@ -545,8 +999,6 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
      * @return True if a hidden subscription was found and processed, false otherwise.
      */
     private fun parseHiddenSubscriptionFromVless(str: String, subid: String): Boolean? {
-        LogUtil.e(AppConfig.TAG, "=== parseHiddenSubscriptionFromVless CALLED ===")
-        LogUtil.e(AppConfig.TAG, "str: $str")
         try {
             // Extract the query parameters from the VLESS URL
             val queryStart = str.indexOf('?')
@@ -569,54 +1021,48 @@ fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int
 
                 // Try to decode from base64
                 try {
-                    val base64Decoded = String(Base64.getDecoder().decode(decodedData), StandardCharsets.UTF_8)
-LogUtil.e(AppConfig.TAG, "dataParam: $dataParam")
-LogUtil.e(AppConfig.TAG, "decodedData: $decodedData")
-LogUtil.e(AppConfig.TAG, "base64Decoded: $base64Decoded")
-LogUtil.e(AppConfig.TAG, "isValidSubUrl: ${Utils.isValidSubUrl(base64Decoded)}")
+                    val base64Decoded = String(
+                        Base64.getDecoder().decode(decodedData),
+                        StandardCharsets.UTF_8
+                    )
                     // Check if it's a valid subscription URL
-if (base64Decoded.contains("://")) {
-    LogUtil.i(AppConfig.TAG, "Found hidden link: $base64Decoded")
-
-    if (Utils.isValidSubUrl(base64Decoded)) {
-        // Импортируем как подписку
-        LogUtil.i(AppConfig.TAG, "Importing as subscription: $base64Decoded")
-        val subCount = importUrlAsSubscription(base64Decoded)
-        if (subCount > 0) {
-            val subscriptions = MmkvManager.decodeSubscriptions()
-            val newSub = subscriptions.firstOrNull { it.subscription.url == base64Decoded }
-            if (newSub != null) {
-                val cache = SubscriptionCache(
-                    guid = newSub.guid,
-                    subscription = newSub.subscription
-                )
-                val result = updateConfigViaSub(cache)
-                if (result.successCount + result.configCount > 0) {
-                    return true
-                }
-            }
-        }
-    } else {
-        LogUtil.i(AppConfig.TAG, "Importing as server config: $base64Decoded")
-        
-        val config = parseConfig(base64Decoded, subid, null)
-        if (config != null) {
-            // Сохраняем сервер
-            val key = MmkvManager.encodeServerConfig("", config)
-            val serverList = MmkvManager.decodeServerList(subid)
-            if (!serverList.contains(key)) {
-                serverList.add(0, key)
-                MmkvManager.encodeServerList(serverList, subid)
-            }
-            return true
-        } else {
-            LogUtil.e(AppConfig.TAG, "Failed to parse config from hidden link: $base64Decoded")
-        }
-    }
-}
+                    if (base64Decoded.contains("://")) {
+                        if (Utils.isValidSubUrl(base64Decoded)) {
+                            // Import as a subscription
+                            val subCount = importUrlAsSubscription(base64Decoded)
+                            if (subCount > 0) {
+                                val subscriptions = MmkvManager.decodeSubscriptions()
+                                val newSub = subscriptions.firstOrNull {
+                                    it.subscription.url == base64Decoded
+                                }
+                                if (newSub != null) {
+                                    val cache = SubscriptionCache(
+                                        guid = newSub.guid,
+                                        subscription = newSub.subscription
+                                    )
+                                    val result = updateConfigViaSub(cache)
+                                    if (result.successCount + result.configCount > 0) {
+                                        return true
+                                    }
+                                }
+                            }
+                        } else {
+                            val config = parseConfig(base64Decoded, subid, null)
+                            if (config != null) {
+                                // Save the server
+                                val key = MmkvManager.encodeServerConfig("", config)
+                                val serverList = MmkvManager.decodeServerList(subid)
+                                if (!serverList.contains(key)) {
+                                    serverList.add(0, key)
+                                    MmkvManager.encodeServerList(serverList, subid)
+                                }
+                                return true
+                            }
+                        }
+                    }
                 } catch (e: IllegalArgumentException) {
-                    // Not a valid base64 string
-                    LogUtil.e(AppConfig.TAG, "Data parameter is not valid base64: $decodedData")
+                    // Not a valid base64 string; never log the decoded payload.
+                    LogUtil.e(AppConfig.TAG, "Data parameter is not valid base64")
                 }
             }
         } catch (e: Exception) {
@@ -630,13 +1076,15 @@ if (base64Decoded.contains("://")) {
      *
      * @return Detailed result of the subscription update operation.
      */
-    fun updateConfigViaSubAll(): SubscriptionUpdateResult {
+    fun updateConfigViaSubAll(cancellation: SubscriptionUpdateCancellation? = null): SubscriptionUpdateResult {
         return try {
             val subscriptions = MmkvManager.decodeSubscriptions()
             subscriptions.fold(SubscriptionUpdateResult()) { acc, subscription ->
-                acc + updateConfigViaSub(subscription)
+                cancellation?.check()
+                acc + updateConfigViaSub(subscription, cancellation)
             }
         } catch (e: Exception) {
+            cancellation?.check()
             LogUtil.e(AppConfig.TAG, "Failed to update config via all subscriptions", e)
             SubscriptionUpdateResult()
         }
@@ -648,8 +1096,9 @@ if (base64Decoded.contains("://")) {
      * @param it The subscription item.
      * @return Subscription update result.
      */
-    fun updateConfigViaSub(it: SubscriptionCache): SubscriptionUpdateResult {
+    fun updateConfigViaSub(it: SubscriptionCache, cancellation: SubscriptionUpdateCancellation? = null): SubscriptionUpdateResult {
         try {
+            cancellation?.check()
             // Check if disabled
             if (!it.subscription.enabled) {
                 return SubscriptionUpdateResult(skipCount = 1)
@@ -663,6 +1112,64 @@ if (base64Decoded.contains("://")) {
                 return SubscriptionUpdateResult(skipCount = 1)
             }
 
+            // Amnezia subscription key (`vpn://...`): the URL field holds the
+            // key itself, so there is nothing to download over HTTP.
+            val amneziaKey = it.subscription.url.trim()
+            if (AmneziaFmt.isVpnKey(amneziaKey)) {
+                if (AmneziaFmt.isPremiumKey(amneziaKey)) {
+                    return updateAmneziaPremium(it, cancellation)
+                }
+                val count = parseConfigViaSub(amneziaKey, it.guid, false)
+                return if (count > 0) {
+                    if (it.subscription.remarks.isBlank()) {
+                        it.subscription.remarks =
+                            AmneziaFmt.parse(amneziaKey).title?.ifBlank { "Amnezia" } ?: "Amnezia"
+                    }
+                    it.subscription.lastUpdated = System.currentTimeMillis()
+                    MmkvManager.encodeSubscription(it.guid, it.subscription)
+                    LogUtil.i(
+                        AppConfig.TAG,
+                        "Amnezia subscription updated: ${it.subscription.remarks}, $count configs"
+                    )
+                    SubscriptionUpdateResult(configCount = count, successCount = 1)
+                } else {
+                    SubscriptionUpdateResult(failureCount = 1)
+                }
+            }
+
+            // Legacy Community (/subs) is an ordinary HTTPS subscription.
+            // Only the newer explicit channels use the custom binary protocol.
+            if (it.subscription.isPermanent &&
+                it.subscription.url.trimEnd('/').substringAfterLast('/') in setOf("community", "bypass")) {
+                return try {
+                    val ctx = com.v2ray.ang.AngApplication.application
+                    // channel = last path segment of url (community / bypass)
+                    val channel = it.subscription.url.trimEnd('/').substringAfterLast('/')
+                    val body = CommunityClient.fetchSubscriptionBody(ctx, channel)
+                    cancellation?.check()
+                    if (body.isNullOrEmpty()) {
+                        SubscriptionUpdateResult(failureCount = 1)
+                    } else {
+                        extractProfileTitle(body, null)?.let { title ->
+                            it.subscription.remarks = title
+                        }
+                        val count = parseConfigViaSub(body, it.guid, false)
+                        if (count > 0) {
+                            it.subscription.lastUpdated = System.currentTimeMillis()
+                            MmkvManager.encodeSubscription(it.guid, it.subscription)
+                            LogUtil.i(AppConfig.TAG, "Community[$channel] updated: ${it.subscription.remarks}, $count configs")
+                            SubscriptionUpdateResult(configCount = count, successCount = 1)
+                        } else {
+                            SubscriptionUpdateResult(failureCount = 1)
+                        }
+                    }
+                } catch (e: Exception) {
+                    cancellation?.check()
+                    LogUtil.e(AppConfig.TAG, "Community subscription update failed", e)
+                    SubscriptionUpdateResult(failureCount = 1)
+                }
+            }
+
             val url = HttpUtil.toIdnUrl(it.subscription.url)
             if (!Utils.isValidUrl(url)) {
                 return SubscriptionUpdateResult(failureCount = 1)
@@ -672,23 +1179,26 @@ if (base64Decoded.contains("://")) {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
-            LogUtil.i(AppConfig.TAG, url)
-            val userAgent = it.subscription.userAgent
+            val userAgent = it.subscription.userAgent?.takeIf { agent -> agent.isNotBlank() }
+                ?: DEFAULT_SUBSCRIPTION_USER_AGENT
 
             var httpResult: com.v2ray.ang.util.HttpContentResult? = null
             try {
                 val httpPort = SettingsManager.getHttpPort()
-                httpResult = HttpUtil.getUrlContentWithUserAgentAndHeaders(url, userAgent, 15000, httpPort)
+                httpResult = HttpUtil.getUrlContentWithUserAgentAndHeaders(url, userAgent, 15000, httpPort, cancellation)
             } catch (e: Exception) {
+                cancellation?.check()
                 LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
             }
             if (httpResult == null || httpResult.content.isEmpty()) {
                 try {
-                    httpResult = HttpUtil.getUrlContentWithUserAgentAndHeaders(url, userAgent)
+                    httpResult = HttpUtil.getUrlContentWithUserAgentAndHeaders(url, userAgent, cancellation = cancellation)
                 } catch (e: Exception) {
+                    cancellation?.check()
                     LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent", e)
                 }
             }
+            cancellation?.check()
             val configText = httpResult?.content.orEmpty()
             if (configText.isEmpty()) {
                 return SubscriptionUpdateResult(failureCount = 1)
@@ -713,6 +1223,7 @@ if (base64Decoded.contains("://")) {
                 return SubscriptionUpdateResult(failureCount = 1)
             }
         } catch (e: Exception) {
+            cancellation?.check()
             LogUtil.e(AppConfig.TAG, "Failed to update config via subscription", e)
             return SubscriptionUpdateResult(failureCount = 1)
         }
@@ -757,7 +1268,7 @@ if (base64Decoded.contains("://")) {
 
         // Try once to fetch profile-title from the subscription response
         try {
-            val result = HttpUtil.getUrlContentWithUserAgentAndHeaders(url, null)
+            val result = HttpUtil.getUrlContentWithUserAgentAndHeaders(url, DEFAULT_SUBSCRIPTION_USER_AGENT)
             extractProfileTitle(result.content, result.headers)?.let { title ->
                 subItem.remarks = title
             }
@@ -803,6 +1314,18 @@ if (base64Decoded.contains("://")) {
      * @param profile The profile item.
      * @return The generated description.
      */
+    /** Amnezia gateway profiles intentionally have no ping, like the official client. */
+    fun isAmneziaGatewayProfile(profile: ProfileItem?): Boolean {
+        val subId = profile?.subscriptionId.orEmpty()
+        if (subId.isBlank()) return false
+        return MmkvManager.decodeSubscription(subId)?.amneziaServiceType != null
+    }
+
+    fun isAmneziaGatewaySubscription(subId: String?): Boolean {
+        if (subId.isNullOrBlank()) return false
+        return MmkvManager.decodeSubscription(subId)?.amneziaServiceType != null
+    }
+
     fun generateDescription(profile: ProfileItem): String {
         // Hide xxx:xxx:***/xxx.xxx.xxx.***
         val server = profile.server

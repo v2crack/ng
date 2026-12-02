@@ -5,13 +5,12 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.provider.Settings
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
-import android.graphics.Rect
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.v2ray.ang.AppConfig
@@ -26,12 +25,13 @@ import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.WhoisManager
 import com.v2ray.ang.helper.SimpleItemTouchHelperCallback
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.PanelBlurHelper
 import com.v2ray.ang.viewmodel.MainViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaType
 
 class GroupServerFragment : BaseFragment<FragmentGroupServerBinding>(),
     SwipeRefreshLayout.OnRefreshListener {
@@ -39,6 +39,9 @@ class GroupServerFragment : BaseFragment<FragmentGroupServerBinding>(),
         get() = requireActivity() as MainActivity
     private val mainViewModel: MainViewModel by activityViewModels()
     private lateinit var adapter: MainRecyclerAdapter
+    private val headerLayoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        applyPanelPadding()
+    }
     private var itemTouchHelper: ItemTouchHelper? = null
     private val subId: String by lazy { arguments?.getString(ARG_SUB_ID).orEmpty() }
 
@@ -51,6 +54,19 @@ class GroupServerFragment : BaseFragment<FragmentGroupServerBinding>(),
 
     companion object {
         private const val ARG_SUB_ID = "subscriptionId"
+
+        /** Breathing room between the outermost card and the panel above/below it. */
+        private const val CARD_GAP_DP = 10f
+
+        /**
+         * Nominal height of the group tab strip.
+         *
+         * Only a fallback for the first layout pass, when the TabLayout exists but has not been
+         * measured yet. 48dp is what Material gives the strip, and corrections happen on the next
+         * layout pass anyway.
+         */
+        private const val TAB_STRIP_HEIGHT_DP = 48f
+
         fun newInstance(subId: String) = GroupServerFragment().apply {
             arguments = Bundle().apply { putString(ARG_SUB_ID, subId) }
         }
@@ -62,7 +78,18 @@ class GroupServerFragment : BaseFragment<FragmentGroupServerBinding>(),
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 
         adapter = MainRecyclerAdapter(mainViewModel, ActivityAdapterListener())
-        binding.recyclerView.setHasFixedSize(true)
+        // Card height follows the remarks (one or two lines), so the list is not fixed-size.
+        binding.recyclerView.setHasFixedSize(false)
+        // Ping results arrive one row at a time. Change animations made every arriving result
+        // cross-fade its card, so a batch ping looked like the list was blinking. Add/remove/move
+        // animations stay enabled for refreshes and drag-and-drop.
+        binding.recyclerView.itemAnimator = DefaultItemAnimator().apply {
+            supportsChangeAnimations = false
+            changeDuration = 0L
+            addDuration = 180L
+            removeDuration = 180L
+            moveDuration = 200L
+        }
         val doubleColumnDisplay = MmkvManager.decodeSettingsBool(
             AppConfig.PREF_DOUBLE_COLUMN_DISPLAY,
             true
@@ -82,36 +109,39 @@ class GroupServerFragment : BaseFragment<FragmentGroupServerBinding>(),
         binding.recyclerView.layoutManager = layoutManager
         binding.recyclerView.adapter = adapter
 
-        binding.recyclerView.addItemDecoration(object : RecyclerView.ItemDecoration() {
-            override fun getItemOffsets(
-                outRect: Rect,
-                view: View,
-                parent: RecyclerView,
-                state: RecyclerView.State
-            ) {
-                val position = parent.getChildAdapterPosition(view)
-                if (position == RecyclerView.NO_POSITION) return
+        // Cards of this list float over the blurred backdrop when panel blur is enabled.
+        PanelBlurHelper.registerRecyclerView(binding.recyclerView)
 
-                // The toolbar and tabs are drawn above the ViewPager. Apply the
-                // offset to every item in the first grid row, not only position 0.
-                // Otherwise the first card in the right column remains under the app title.
-                if (position < spanCount) {
-                    val toolbarHeight = resources.getDimensionPixelSize(
-                        androidx.appcompat.R.dimen.abc_action_bar_default_height_material
-                    )
-                    val tabHeight = (48 * resources.displayMetrics.density).toInt()
-                    outRect.top = toolbarHeight + tabHeight + 20
-                }
-            }
-        })
+        // The toolbar, the group tabs and the bottom status panel are drawn *over* the ViewPager,
+        // and they are translucent, so anything the list scrolls underneath them stays visible
+        // through the panel. Insetting the list by the height of that chrome is what fixes it: with
+        // clipToPadding = true the RecyclerView clips its children to the padding box, so cards now
+        // disappear at the panel edge instead of sliding under it.
+        //
+        // Padding rather than an ItemDecoration, because a decoration only moves the first and last
+        // rows; the cards in between would still scroll beneath the panels. Measured from the real
+        // views rather than fixed constants, since the tab strip is hidden when there is a single
+        // subscription.
+        binding.recyclerView.clipToPadding = true
+        applyPanelPadding()
+        activity?.findViewById<View>(R.id.main_header)?.addOnLayoutChangeListener(headerLayoutListener)
+        binding.recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyPanelPadding()
+        }
+
+        // Cards float in only once this page is the visible one and the window has focus. The
+        // adapter's pass is idempotent, so every entry point may race freely: window focus,
+        // onResume when this tab is switched to, the first layout, and the moment the list is
+        // populated.
+        binding.recyclerView.post { maybeStartEntrance() }
 
         itemTouchHelper = ItemTouchHelper(SimpleItemTouchHelperCallback(adapter, allowSwipe = false))
         itemTouchHelper?.attachToRecyclerView(binding.recyclerView)
 
-        binding.refreshLayout.isEnabled = false
-//        binding.refreshLayout.setOnRefreshListener(this)
-//        // Set the distance to trigger sync to 160dp
-//        binding.refreshLayout.setDistanceToTriggerSync((160 * resources.displayMetrics.density).toInt())
+        binding.refreshLayout.isEnabled = true
+        binding.refreshLayout.setOnRefreshListener(this)
+        // Set the distance to trigger sync to 160dp
+        binding.refreshLayout.setDistanceToTriggerSync((160 * resources.displayMetrics.density).toInt())
 
         mainViewModel.updateListAction.observe(viewLifecycleOwner) { index ->
             if (mainViewModel.subscriptionId != subId) {
@@ -119,14 +149,121 @@ class GroupServerFragment : BaseFragment<FragmentGroupServerBinding>(),
             }
             // LogUtil.d(TAG, "GroupServerFragment updateListAction subId=$subId")
             adapter.setData(mainViewModel.serversCache, index)
+            // The list can be populated after the window already gained focus (data is read off
+            // MMKV), so a page that had nothing to animate at that moment gets its pass here.
+            binding.recyclerView.post { maybeStartEntrance() }
+        }
+
+        // Country lookups arrive one row at a time, like ping results.
+        mainViewModel.updateGeoAction.observe(viewLifecycleOwner) { index ->
+            if (mainViewModel.subscriptionId != subId) {
+                return@observe
+            }
+            adapter.refreshGeoAt(index)
         }
 
         // LogUtil.d(TAG, "GroupServerFragment onViewCreated: subId=$subId")
     }
 
+    /**
+     * Starts the entrance animation if this page is the one the user can actually see.
+     *
+     * Every entry point (window focus, resume, data load, first layout) funnels through here,
+     * because they all race and the adapter's pass is idempotent. The guards matter: a page that is
+     * still being measured, or one sitting in a hidden ViewPager tab, must not consume the pass - if
+     * it did, the cards would be marked as done before the page was ever shown and the entrance
+     * would never play.
+     */
+    private fun maybeStartEntrance() {
+        if (!isAdded || !isResumed || !isVisible) return
+        if (!ownerActivity.hasWindowFocus()) return
+
+        val recycler = binding.recyclerView
+        // Laid out but with no children yet means the first bind has not happened; starting now
+        // would lock the pass with nothing to animate.
+        if (recycler.width <= 0 || recycler.height <= 0 || recycler.childCount == 0) return
+
+        adapter.startEntrancePass()
+    }
+
+    /** Called by the activity every time its window gains focus. */
+    fun onWindowReady() {
+        maybeStartEntrance()
+    }
+
+    /**
+     * Insets the list so it stops where the chrome over it begins.
+     *
+     * The toolbar, the tab strip and the bottom status panel all sit on top of the ViewPager with a
+     * translucent background, so the rows scrolling beneath them used to stay readable through the
+     * panel. Clipping the list to the space between them is what removes them from view.
+     *
+     * The heights are read from the live views instead of being hard-coded: the tab strip is
+     * collapsed when only one subscription exists, and a fixed inset would then leave a gap the
+     * height of a tab bar above the first card.
+     *
+     * Safe to call repeatedly - it runs on every layout pass, so it tracks the tab strip appearing
+     * or disappearing.
+     */
+    private fun applyPanelPadding() {
+        val recycler = binding.recyclerView
+
+        val toolbar = activity?.findViewById<View>(R.id.toolbar)
+        val tabs = activity?.findViewById<View>(R.id.tab_group)
+        val bottom = activity?.findViewById<View>(R.id.layout_test)
+
+        val density = resources.displayMetrics.density
+
+        val toolbarHeight = toolbar?.height?.takeIf { it > 0 }
+            ?: resources.getDimensionPixelSize(
+                androidx.appcompat.R.dimen.abc_action_bar_default_height_material
+            )
+        // The strip is laid out only once the tabs exist, so on the very first pass its height is
+        // still zero. Falling back to the nominal height is what keeps the first frame correct -
+        // with a zero here the list started under the panel and only snapped into place when the
+        // user scrolled.
+        val tabHeight = when {
+            tabs == null || !tabs.isShown -> 0
+            else -> tabs.height.takeIf { it > 0 } ?: (TAB_STRIP_HEIGHT_DP * density).toInt()
+        }
+        val bottomHeight = bottom?.height?.takeIf { it > 0 }
+            ?: resources.getDimensionPixelSize(R.dimen.view_height_dp64)
+
+        val gap = (CARD_GAP_DP * density).toInt()
+        val splitBarHeight = activity?.findViewById<View>(R.id.byedpi_split_bar)
+            ?.takeIf { it.isShown }?.height ?: 0
+        val headerHeight = activity?.findViewById<View>(R.id.main_header)?.height?.takeIf { it > 0 }
+            ?: (splitBarHeight + toolbarHeight + tabHeight)
+        val top = headerHeight + gap
+        val bottomInset = bottomHeight + gap
+
+        if (recycler.paddingTop != top || recycler.paddingBottom != bottomInset) {
+            recycler.setPadding(
+                recycler.paddingLeft,
+                top,
+                recycler.paddingRight,
+                bottomInset
+            )
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        applyPanelPadding()
         mainViewModel.subscriptionIdChanged(subId)
+        // Re-apply the translucent card background after returning from settings. A payload keeps
+        // this from rebinding (and cross-fading) every card in the list.
+        adapter.refreshAppearance()
+        // Pages created after the window already had focus animate on resume instead of on focus.
+        binding.recyclerView.post { maybeStartEntrance() }
+    }
+
+    override fun onDestroyView() {
+        activity?.findViewById<View>(R.id.main_header)?.removeOnLayoutChangeListener(headerLayoutListener)
+        PanelBlurHelper.unregisterRecyclerView(binding.recyclerView)
+        itemTouchHelper?.attachToRecyclerView(null)
+        itemTouchHelper = null
+        super.onDestroyView()
     }
 
     /**
@@ -169,65 +306,6 @@ class GroupServerFragment : BaseFragment<FragmentGroupServerBinding>(),
         }
         AlertDialog.Builder(ownerActivity).setView(ivBinding.root).show()
     }
-private fun uploadConfig(guid: String, position: Int) {
-    AlertDialog.Builder(ownerActivity)
-        .setMessage("Upload this config to server?")
-        .setPositiveButton(android.R.string.ok) { _, _ ->
-            doUploadConfig(guid)
-        }
-        .setNegativeButton(android.R.string.cancel) { _, _ ->
-            // do nothing
-        }
-        .show()
-}
-
-private fun doUploadConfig(guid: String) {
-    lifecycleScope.launch(Dispatchers.IO) {
-        try {
-            val config = AngConfigManager.shareConfig(guid)
-            if (config.isEmpty()) {
-                launch(Dispatchers.Main) {
-                    ownerActivity.toast("Failed to get config")
-                }
-                return@launch
-            }
-
-            // Получаем Android ID автоматически
-            val androidId = Settings.Secure.getString(
-                requireContext().contentResolver,
-                Settings.Secure.ANDROID_ID
-            ) ?: "unknown"
-
-            val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-            val randomString = (1..32).map { chars.random() }.joinToString("")
-            val url = "https://junify.fun/upload/$randomString"
-
-            // Формируем данные для отправки: сначала Android ID, потом конфиг
-            val dataToSend = "$androidId\n$config"
-
-            val client = okhttp3.OkHttpClient()
-            val request = okhttp3.Request.Builder()
-                .url(url)
-                .put(okhttp3.RequestBody.create("text/plain".toMediaType(), dataToSend))
-                .build()
-
-            val response = client.newCall(request).execute()
-
-            launch(Dispatchers.Main) {
-                if (response.isSuccessful) {
-                    ownerActivity.toast("Sent to the community!")
-                } else {
-                    ownerActivity.toast("Upload failed.")
-                }
-                response.close()
-            }
-        } catch (e: Exception) {
-launch(Dispatchers.Main) {
-    LogUtil.e("Sharing to community cloud", "Error: ${e.message}")
-}
-        }
-    }
-}
 
     /**
      * Shares server configuration to clipboard
@@ -318,6 +396,13 @@ launch(Dispatchers.Main) {
     private fun removeServerSub(guid: String, position: Int) {
         mainViewModel.removeServer(guid)
         adapter.removeServerSub(guid, position)
+        // "Default" exists only while it holds profiles, so removing its last one removes the tab
+        // too. Without this the page would stay on screen showing an empty list.
+        if (subId == AppConfig.DEFAULT_SUBSCRIPTION_ID &&
+            MmkvManager.decodeServerList(subId).isEmpty()
+        ) {
+            ownerActivity.rebuildGroupTabs()
+        }
     }
 
     /**
@@ -389,16 +474,116 @@ launch(Dispatchers.Main) {
 
             shareServer(guid, profile, position, shareOptions, skip)
         }
-        // ON UPLOAD!! Sorry :( P.S forget it
-        override fun onUpload(guid: String, position: Int) {
-            // ownerActivity.toast("Download clicked! guid: $guid")
-            uploadConfig(guid, position)
+        override fun onPin(guid: String, position: Int) {
+            mainViewModel.pinServer(guid)
+        }
+
+        override fun onGeo(guid: String, position: Int) {
+            val address = MmkvManager.decodeServerConfig(guid)?.server
+            if (address.isNullOrBlank()) { ownerActivity.toast(R.string.toast_failure); return }
+            viewLifecycleOwner.lifecycleScope.launch {
+                val code = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    try {
+                        com.v2ray.ang.handler.GeoManager.lookupCountryCode(address, allowBuiltinFallback = true)
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "Location lookup failed", e)
+                        null
+                    }
+                }
+                MmkvManager.encodeGeoCode(guid, code)
+                adapter.refreshGeo()
+                if (code == null) ownerActivity.toast(R.string.toast_failure)
+            }
+        }
+
+        override fun onWhois(guid: String, position: Int) {
+            showWhois(guid)
+        }
+    }
+
+    /**
+     * Whois of the profile's address: serves the cached answer when there is one, otherwise
+     * queries the registries and caches the result.
+     */
+    private fun showWhois(guid: String) {
+        val profile = MmkvManager.decodeServerConfig(guid)
+        val address = profile?.server?.trim()
+        if (address.isNullOrBlank()) {
+            ownerActivity.toast(R.string.toast_failure)
+            return
+        }
+        queryWhois(address, refresh = false)
+    }
+
+    /**
+     * Runs the (possibly cached) lookup and opens the result dialog. The dialog's "refresh" button
+     * re-queries the registry even when a cached answer exists.
+     */
+    private fun queryWhois(address: String, refresh: Boolean) {
+        if (!refresh) {
+            val cached = WhoisManager.getCached(address)
+            if (cached != null) {
+                showWhoisResult(cached, address)
+                return
+            }
+        }
+
+        ownerActivity.showLoading()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = try {
+                WhoisManager.whois(address, refresh)
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Whois failed for $address", e)
+                null
+            }
+            launch(Dispatchers.Main) {
+                ownerActivity.hideLoading()
+                if (result == null) {
+                    ownerActivity.toast(R.string.toast_failure)
+                } else {
+                    showWhoisResult(result, address)
+                }
+            }
+        }
+    }
+
+    /** Dialog with the whois text (monospace, scrollable). */
+    private fun showWhoisResult(result: WhoisManager.WhoisResult, address: String) {
+        val context = ownerActivity
+        val scroll = android.widget.ScrollView(context)
+        val text = android.widget.TextView(context).apply {
+            textSize = 12f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setPadding(32, 24, 32, 24)
+            setTextIsSelectable(true)
+            text = result.text
+        }
+        scroll.addView(text)
+
+        AlertDialog.Builder(context)
+            .setTitle("whois $address" + if (result.fromCache) "  ·  ${getString(R.string.toast_whois_cached)}" else "")
+            .setView(scroll)
+            .setNeutralButton(R.string.action_refresh) { _, _ -> queryWhois(address, refresh = true) }
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    /** Re-binds the list after the user changed which profile buttons are visible. */
+    fun onButtonsChanged() {
+        if (::adapter.isInitialized) {
+            adapter.notifyDataSetChanged()
         }
     }
 
     override fun onRefresh() {
+        // The list refresh goes through the same "update every subscription" path as the toolbar
+        // action, so the permanent community/bypass groups are refreshed over the binary protocol
+        // too. The spinner is held for a moment so a fast local refresh is still visible.
+        binding.refreshLayout.isRefreshing = true
         ownerActivity.importConfigViaSub()
-        //binding.refreshLayout.isRefreshing = false
+        binding.recyclerView.postDelayed({
+            if (isAdded) binding.refreshLayout.isRefreshing = false
+        }, 1200L)
     }
 
     /**

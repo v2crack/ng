@@ -608,15 +608,16 @@ object Utils {
  */
 fun countryCodeToEmoji(countryCode: String?): String {
     if (countryCode.isNullOrBlank()) return "🌍"
-    
-    val code = countryCode.uppercase().take(2)
+
+    val code = countryCode.trim().uppercase().take(2)
+    if (code.length != 2 || code[0] !in 'A'..'Z' || code[1] !in 'A'..'Z') return "🌍"
     val firstChar = code[0]
     val secondChar = code[1]
-    
+
     // Convert letters to regional indicator symbols
     val firstOffset = 0x1F1E6 + (firstChar.code - 'A'.code)
     val secondOffset = 0x1F1E6 + (secondChar.code - 'A'.code)
-    
+
     return String(intArrayOf(firstOffset, secondOffset), 0, 2)
 }
 

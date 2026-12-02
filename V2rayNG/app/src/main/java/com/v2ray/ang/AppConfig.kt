@@ -47,12 +47,39 @@ object AppConfig {
 
     const val PREF_PING_THREADS = "pref_ping_threads"
     const val PREF_AUTO_PING_AFTER_START = "pref_auto_ping_after_start"
+
+    /** Startup automation: ping every profile / refresh every subscription when the app opens. */
+    const val PREF_PING_ON_STARTUP = "pref_ping_on_startup"
+    const val PREF_UPDATE_SUB_ON_STARTUP = "pref_update_sub_on_startup"
+
 const val PREF_CUSTOM_BACKGROUND_ENABLED = "pref_custom_background_enabled"
 const val PREF_CUSTOM_BACKGROUND_URI = "pref_custom_background_uri"
 const val PREF_CUSTOM_BACKGROUND_PICK = "pref_custom_background_pick"
 const val PREF_CUSTOM_BACKGROUND_BLUR = "pref_custom_background_blur"
 const val PREF_CUSTOM_BACKGROUND_BLURRED_PATH = "pref_custom_background_blurred_path"
 const val PREF_CUSTOM_BACKGROUND_BLUR_KEY = "pref_custom_background_blur_key"
+
+    /** Translucent (frosted) panels over the custom background. */
+    const val PREF_PANEL_BLUR_ENABLED = "pref_panel_blur_enabled"
+    const val PREF_PANEL_TRANSPARENCY = "pref_panel_transparency"
+    const val PREF_PANEL_BLUR_STRENGTH = "pref_panel_blur_strength"
+
+    /**
+     * Dynamic colours (Material You / Monet).
+     *
+     * Enabled by default: the palette is taken from the device wallpaper, so the background and the
+     * panels follow the phone's theme out of the box. When it is off the app falls back to its own
+     * fixed dark palette.
+     */
+    const val PREF_DYNAMIC_COLORS_ENABLED = "pref_dynamic_colors_enabled"
+
+    /**
+     * Dynamic panel colours derived from the custom background picture.
+     *
+     * Only meaningful while a custom background is on: the app background stays the picture, and
+     * just the panels take their tint from it. Enabled by default, like [PREF_DYNAMIC_COLORS_ENABLED].
+     */
+    const val PREF_DYNAMIC_COLORS_FROM_BACKGROUND = "pref_dynamic_colors_from_background"
 
 const val PREF_CUSTOM_FONT = "pref_custom_font"
 const val PREF_CUSTOM_FONT_PATH = "pref_custom_font_path"
@@ -96,8 +123,77 @@ const val PREF_CUSTOM_FONT_PICK = "pref_custom_font_pick"
     const val PREF_AUTO_REMOVE_INVALID_AFTER_TEST = "pref_auto_remove_invalid_after_test"
     const val PREF_AUTO_SORT_AFTER_TEST = "pref_auto_sort_after_test"
 
+    /** Geo lookup: API used for per-profile country detection. {ip} is replaced by the target. */
+    const val PREF_GEO_API_URL = "pref_geo_api_url"
+
+    /** Management of per-profile buttons and of the three-dot menu items (JSON arrays of ids). */
+    const val PREF_PROFILE_BUTTONS = "pref_profile_buttons"
+    const val PREF_MENU_ITEMS = "pref_menu_items"
+
+    /** Profile card text sizes (sp) and height (dp). */
+    const val PREF_PROFILE_TITLE_TEXT_SIZE = "pref_profile_title_text_size"
+    const val PREF_PROFILE_DETAILS_TEXT_SIZE = "pref_profile_details_text_size"
+    const val PREF_PROFILE_CARD_HEIGHT = "pref_profile_card_height"
+    const val DEFAULT_PROFILE_TITLE_TEXT_SIZE = 16
+    const val DEFAULT_PROFILE_DETAILS_TEXT_SIZE = 11
+    const val DEFAULT_PROFILE_CARD_HEIGHT = 8
+
+    /** Cache keys: per-profile country code and whois results. */
+    const val CACHE_GEO_PREFIX = "CACHE_GEO_"
+    const val CACHE_WHOIS_PREFIX = "CACHE_WHOIS_"
+
+    /** Ids of the per-profile buttons and of the three-dot menu entries managed in settings. */
+    const val PROFILE_BUTTON_GEO = "geo"
+    const val PROFILE_BUTTON_PIN = "pin"
+    const val PROFILE_BUTTON_SHARE = "share"
+    const val PROFILE_BUTTON_EDIT = "edit"
+    const val PROFILE_BUTTON_REMOVE = "remove"
+    const val PROFILE_BUTTON_WHOIS = "whois"
+    const val PROFILE_BUTTON_MORE = "more"
+
+    const val MENU_ITEM_SEARCH = "search_view"
+    const val MENU_ITEM_ADD = "add_config"
+    const val MENU_ITEM_SERVICE_RESTART = "service_restart"
+    const val MENU_ITEM_DEL_ALL = "del_all_config"
+    const val MENU_ITEM_DEL_DUPLICATE = "del_duplicate_config"
+    const val MENU_ITEM_DEL_INVALID = "del_invalid_config"
+    const val MENU_ITEM_EXPORT_ALL = "export_all"
+    const val MENU_ITEM_REAL_PING_ALL = "real_ping_all"
+    const val MENU_ITEM_REAL_PING_X5 = "real_ping_all_x5"
+    const val MENU_ITEM_REAL_PING_X10 = "real_ping_all_x10"
+    const val MENU_ITEM_REAL_PING_X30 = "real_ping_all_x30"
+    const val MENU_ITEM_SORT_RESULTS = "sort_by_test_results"
+    const val MENU_ITEM_LOCATE = "locate_selected_config"
+    const val MENU_ITEM_SUB_UPDATE = "sub_update"
+    const val MENU_ITEM_CHECK_LOCATIONS = "check_locations"
+    const val MENU_ITEM_RESOLVE_IP = "resolve_ip"
+    const val MENU_ITEM_MULTI_WHOIS = "multi_whois"
+
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"
+
+    /**
+     * Subscription whose group is opened when the app starts, picked by the user.
+     * Empty means "reopen whatever was last used" ([CACHE_SUBSCRIPTION_ID]).
+     */
+    const val PREF_DEFAULT_SUBSCRIPTION_ID = "pref_default_subscription_id"
+
+    /**
+     * Value of [PREF_DEFAULT_SUBSCRIPTION_ID] that opens the ByeDPI page instead of a subscription.
+     *
+     * ByeDPI is not a subscription and has no id, so a marker that no subscription id can equal is
+     * used. It lets the "start on this page" picker offer ByeDPI without inventing a fake group.
+     */
+    const val PREF_VALUE_BYEDPI = "\u0000byedpi"
+
+    /**
+     * Position of the ByeDPI page among the subscription pages.
+     *
+     * Stored as the number of subscription pages that come before it, so the ByeDPI tab can be
+     * moved in the tab strip instead of always sitting last.
+     */
+    const val PREF_BYEDPI_PAGE_INDEX = "pref_byedpi_page_index"
+    const val PREF_BYEDPI_INDEX_V2 = "pref_byedpi_index_v2"
 
     /** Protocol identifiers. */
     const val PROTOCOL_FREEDOM = "freedom"
@@ -117,6 +213,7 @@ const val PREF_CUSTOM_FONT_PICK = "pref_custom_font_pick"
     /** Tags for different proxy modes. */
     const val TAG_PROXY = "proxy"
     const val TAG_DIRECT = "direct"
+    const val TAG_AWG = "awg"
     const val TAG_BLOCKED = "block"
     const val TAG_FRAGMENT = "fragment"
     const val TAG_DNS = "dns-module"
@@ -144,6 +241,34 @@ const val PREF_CUSTOM_FONT_PICK = "pref_custom_font_pick"
 
     //    const val IP_API_URL = "https://speed.cloudflare.com/meta"
     const val IP_API_URL = "https://api.ip.sb/geoip"
+
+    /** Default per-host geo lookup template ({ip} is substituted). */
+    const val GEO_API_URL = "https://ipwho.is/{ip}"
+
+    /** Cloudflare trace endpoint, plain-text "key=value" lines. */
+    const val CLOUDFLARE_TRACE_URL = "https://1.1.1.1/cdn-cgi/trace"
+
+    /** Well-known geo API presets offered in settings. */
+    val GEO_API_PRESETS = arrayListOf(
+        "https://ipwho.is/{ip}",
+        "https://ipinfo.io/{ip}/json",
+        "https://ipapi.co/{ip}/json/",
+        "https://api.ip.sb/geoip/{ip}",
+        "http://ip-api.com/json/{ip}?fields=status,country,countryCode",
+        "https://api.country.is/",
+        CLOUDFLARE_TRACE_URL
+    )
+
+    /** Human-readable names for [GEO_API_PRESETS], in the same order. */
+    val GEO_API_PRESET_LABELS = arrayListOf(
+        "ipwho.is (JSON)",
+        "ipinfo.io (JSON)",
+        "ipapi.co (JSON)",
+        "api.ip.sb (JSON)",
+        "ip-api.com (JSON, HTTP)",
+        "api.country.is (own IP, JSON)",
+        "Cloudflare trace (own IP, text)"
+    )
 
     /** DNS server addresses. */
     const val DNS_PROXY = "1.1.1.1"
@@ -181,6 +306,7 @@ const val PREF_CUSTOM_FONT_PICK = "pref_custom_font_pick"
     const val MSG_STATE_RESTART = 5
     const val MSG_MEASURE_DELAY = 6
     const val MSG_MEASURE_DELAY_SUCCESS = 61
+    const val MSG_MEASURE_DELAY_FAILURE = 62
     const val MSG_MEASURE_CONFIG = 7
     const val MSG_MEASURE_CONFIG_SUCCESS = 71
     const val MSG_MEASURE_CONFIG_CANCEL = 72
@@ -207,6 +333,12 @@ const val PREF_CUSTOM_FONT_PICK = "pref_custom_font_pick"
     const val HYSTERIA2 = "hysteria2://"
     const val HY2 = "hy2://"
     const val GROUP = "group://"
+    const val AMNEZIAWG = "amneziawg://"
+    const val AWG = "awg://"
+    const val SSH = "ssh://"
+    const val WARP = "warp://"
+    const val QWDTT = "qwdtt://"
+    const val WDTT = "wdtt://"
 
     /** Give a good name to this, IDK*/
     const val VPN = "VPN"

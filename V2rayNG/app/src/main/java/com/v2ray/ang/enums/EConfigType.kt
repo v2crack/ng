@@ -15,6 +15,10 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     HYSTERIA2(9, AppConfig.HYSTERIA2),
     HYSTERIA(900, AppConfig.HYSTERIA),
     HTTP(10, AppConfig.HTTP),
+    AMNEZIAWG(11, AppConfig.AMNEZIAWG),
+    SSH(12, AppConfig.SSH),
+    WARP(13, AppConfig.WARP),
+    QWDTT(14, AppConfig.QWDTT),
     POLICYGROUP(101, AppConfig.GROUP);
 
     companion object {

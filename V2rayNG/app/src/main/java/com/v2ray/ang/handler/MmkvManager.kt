@@ -1,6 +1,7 @@
 package com.v2ray.ang.handler
 
 import com.tencent.mmkv.MMKV
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
@@ -31,6 +32,7 @@ object MmkvManager {
     private const val KEY_SUB_SERVER_PREFIX = "SUB_SERVERS_"
     private const val KEY_SUB_IDS = "SUB_IDS"
     private const val KEY_WEBDAV_CONFIG = "WEBDAV_CONFIG"
+    private const val KEY_PINNED_CONFIGS = "PINNED_CONFIGS"
 
     private val mainStorage by lazy { MMKV.mmkvWithID(ID_MAIN, MMKV.MULTI_PROCESS_MODE) }
     private val profileFullStorage by lazy { MMKV.mmkvWithID(ID_PROFILE_FULL_CONFIG, MMKV.MULTI_PROCESS_MODE) }
@@ -128,7 +130,6 @@ object MmkvManager {
 
         return allServers
     }
-
 
     /**
      * Decodes the server configuration.
@@ -280,6 +281,27 @@ object MmkvManager {
     }
 
     /**
+     * Caches the country code detected for a profile ("US", "DE", ...).
+     *
+     * @param guid The server GUID.
+     * @param code Two-letter country code, or null to forget the entry.
+     */
+    fun encodeGeoCode(guid: String, code: String?) {
+        if (guid.isBlank()) return
+        if (code.isNullOrBlank()) {
+            settingsStorage.remove(AppConfig.CACHE_GEO_PREFIX + guid)
+        } else {
+            settingsStorage.encode(AppConfig.CACHE_GEO_PREFIX + guid, code.uppercase().take(2))
+        }
+    }
+
+    /** Decodes the cached country code of a profile, or null. */
+    fun decodeGeoCode(guid: String): String? {
+        if (guid.isBlank()) return null
+        return settingsStorage.decodeString(AppConfig.CACHE_GEO_PREFIX + guid)
+    }
+
+    /**
      * Removes all server configurations.
      *
      * @return The number of server configurations removed.
@@ -338,6 +360,56 @@ object MmkvManager {
      */
     fun decodeServerRaw(guid: String): String? {
         return serverRawStorage.decodeString(guid)
+    }
+
+    //endregion
+
+    //region Pinned profiles
+
+    /**
+     * Computes a stable fingerprint for a profile, based on its raw config
+     * with the fragment after '#' (remarks) stripped. Survives guid changes
+     * on subscription update, and survives remove/re-add of the same config.
+     */
+    fun profileFingerprint(guid: String): String {
+        return try {
+            val raw = AngConfigManager.shareConfig(guid)
+            if (raw.isNullOrEmpty()) return guid
+            val stable = raw.substringBefore('#')
+            val md = java.security.MessageDigest.getInstance("MD5")
+            val digest = md.digest(stable.toByteArray(Charsets.UTF_8))
+            digest.joinToString("") { "%02x".format(it) }
+        } catch (e: Exception) {
+            guid
+        }
+    }
+
+    fun encodePinnedConfigs(list: List<String>) {
+        mainStorage.encode(KEY_PINNED_CONFIGS, JsonUtil.toJson(list))
+    }
+
+    fun decodePinnedConfigs(): MutableList<String> {
+        val json = mainStorage.decodeString(KEY_PINNED_CONFIGS) ?: return mutableListOf()
+        return try {
+            val type = object : com.google.gson.reflect.TypeToken<MutableList<String>>() {}.type
+            com.google.gson.Gson().fromJson<MutableList<String>>(json, type) ?: mutableListOf()
+        } catch (e: Exception) {
+            mutableListOf()
+        }
+    }
+
+    fun isPinnedConfig(fp: String): Boolean = decodePinnedConfigs().contains(fp)
+
+    fun addPinnedConfig(fp: String) {
+        val list = decodePinnedConfigs()
+        list.remove(fp)
+        list.add(0, fp)
+        encodePinnedConfigs(list)
+    }
+
+    fun removePinnedConfig(fp: String) {
+        val list = decodePinnedConfigs()
+        if (list.remove(fp)) encodePinnedConfigs(list)
     }
 
     //endregion

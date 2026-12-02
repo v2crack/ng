@@ -2,7 +2,21 @@
 <resources>
     <color name="color_fab_active">#B22222</color>  <!-- тёмно-серебристый (было #f97910) #A8A8A8 -->
     <color name="color_fab_inactive">#581E1E</color> <!-- 646464 -->
+    <color name="colorStatusConnected">#4CD07D</color>
+    <color name="colorStatusDisconnected">#FF6B6B</color>
+
+    <!-- Animated connect button -->
+    <color name="colorConnectIdle">#2A2B31</color>
+    <color name="colorConnectBusy">#E0A63B</color>
+    <color name="colorConnectActive">#3EBD6B</color>
+    <color name="colorConnectError">#E5484D</color>
+    <color name="colorConnectIcon">#FFFFFF</color>
     <color name="divider_color_light">#424242</color>
+
+    <!-- Press feedback of the quick-action pills: a travelling ripple plus a flat overlay shown for
+         as long as the finger is down. -->
+    <color name="pill_press_ripple">#66FFFFFF</color>
+    <color name="pill_press_overlay">#38FFFFFF</color>
 
     <!-- Primary colors - main tone: gray -->
     <color name="md_theme_primary">#C0C0C0</color>
@@ -33,6 +47,10 @@
     <color name="md_theme_background_real">#1C1B1F</color>
     <color name="md_theme_background_real_other">#141316</color>
     <color name="md_theme_onBackground">#E6E1E5</color>
+
+    <!-- Chrome panels (toolbar, tabs, bottom bar, drawer) when dynamic colours are off.
+         Keeps the original translucent graphite look. -->
+    <color name="md_theme_panel">#CC1C1B1F</color>
 
     <!-- Surface colors -->
     <color name="md_theme_surface">#050405</color>

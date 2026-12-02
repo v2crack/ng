@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object V2RayNativeManager {
     private val initialized = AtomicBoolean(false)
+    private var appContext: Context? = null
 
     /**
      * Initialize V2Ray core environment.
@@ -25,13 +26,20 @@ object V2RayNativeManager {
      * Subsequent calls will be ignored silently.
      *
      */
+    @Synchronized
     fun initCoreEnv(context: Context?) {
-        if (initialized.compareAndSet(false, true)) {
+        if (!initialized.get()) {
+            val application = context?.applicationContext
+                ?: throw IllegalStateException("Core initialization requires an application context")
             try {
-                Seq.setContext(context?.applicationContext)
-                val assetPath = Utils.userAssetPath(context)
+                Seq.setContext(application)
+                // Finish asset installation before native config loading can reference GeoIP/GeoSite.
+                SettingsManager.initAssets(application, application.assets)
+                val assetPath = Utils.userAssetPath(application)
+                appContext = application
                 val deviceId = Utils.getDeviceIdForXUDPBaseKey()
                 Libv2ray.initCoreEnv(assetPath, deviceId)
+                initialized.set(true)
                 LogUtil.i(AppConfig.TAG, "V2Ray core environment initialized successfully")
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to initialize V2Ray core environment", e)
@@ -43,6 +51,23 @@ object V2RayNativeManager {
         }
     }
 
+
+    /** Fail safely before the bundled native geo loader can panic on a missing asset. */
+    fun validateConfigAssets(config: String) {
+        val context = appContext ?: throw IllegalStateException("Core environment is not initialized")
+        GeoAssetPreflight.requireAvailable(config) { name ->
+            val file = java.io.File(Utils.userAssetPath(context), name)
+            if (file.exists()) {
+                file.isFile && file.canRead() && file.length() > 0
+            } else {
+                try {
+                    context.assets.open(java.io.File(name).name).use { it.read() != -1 }
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+    }
 
     /**
      * Get V2Ray core version.
@@ -67,6 +92,7 @@ object V2RayNativeManager {
      */
     fun measureOutboundDelay(config: String, testUrl: String): Long {
         return try {
+            validateConfigAssets(config)
             Libv2ray.measureOutboundDelay(config, testUrl)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to measure outbound delay", e)

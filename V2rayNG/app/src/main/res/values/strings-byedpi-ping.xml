@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bye_dpi_ping_choose_site">Choose a site to test</string>
+    <string name="bye_dpi_ping_add_site">Add your own site</string>
+    <string name="bye_dpi_ping_site_hint">Domain, e.g. example.com</string>
+    <string name="bye_dpi_ping_invalid_site">Enter a valid domain name</string>
+    <string name="bye_dpi_ping_running">Testing %1$d of %2$d…</string>
+    <string name="bye_dpi_ping_target">Strategy test via %1$s</string>
+    <string name="bye_dpi_ping_result_ok">%1$d ms</string>
+    <string name="bye_dpi_ping_fail_timeout">Timeout</string>
+    <string name="bye_dpi_ping_fail_tls">TLS blocked</string>
+    <string name="bye_dpi_ping_fail_socks">No connection</string>
+    <string name="bye_dpi_ping_fail_domain">Domain refused</string>
+    <string name="bye_dpi_ping_fail_list">Unknown domain list</string>
+    <string name="bye_dpi_ping_fail_host">Invalid site</string>
+    <string name="bye_dpi_ping_fail_start">Did not start</string>
+    <string name="bye_dpi_ping_fail_vpn">Turn off the VPN</string>
+    <string name="bye_dpi_ping_fail_busy">Busy</string>
+    <string name="bye_dpi_ping_fail_unavailable">Unavailable</string>
+    <string name="bye_dpi_ping_fail_internal">Error</string>
+    <string name="bye_dpi_ping_no_strategies">No strategies to test</string>
+    <string name="bye_dpi_ping_need_network">No network connection</string>
+    <string name="bye_dpi_ping_done">Done: %1$d of %2$d</string>
+</resources>

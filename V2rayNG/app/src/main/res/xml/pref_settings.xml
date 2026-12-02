@@ -3,6 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory android:title="@string/title_ui_settings">
+        <Preference android:key="pref_ready_themes" android:title="@string/welcome_theme_settings"
+            android:summary="@string/welcome_theme_settings_summary" />
         <SwitchPreferenceCompat
             android:key="pref_speed_enabled"
             android:summary="@string/summary_pref_speed_enabled"
@@ -27,6 +29,13 @@
             android:key="pref_group_all_display"
             android:summary="@string/summary_pref_group_all_display"
             android:title="@string/title_pref_group_all_display" />
+
+        <!-- Заполняется списком подписок в рантайме: entries/entryValues задаются кодом,
+             потому что состав подписок меняется. Значение — id подписки. -->
+        <ListPreference
+            android:key="pref_default_subscription_id"
+            android:title="Подписка при запуске"
+            android:summary="%s" />
 
         <SwitchPreferenceCompat
             android:key="pref_group_count_display"
@@ -53,6 +62,72 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/byedpi_split_title">
+        <SwitchPreferenceCompat android:key="pref_byedpi_split_enabled" android:defaultValue="false"
+            android:title="@string/byedpi_split_title" android:summary="@string/byedpi_split_summary" />
+        <EditTextPreference android:key="pref_byedpi_split_domains" android:dependency="pref_byedpi_split_enabled"
+            android:title="@string/byedpi_split_domains" android:dialogMessage="@string/byedpi_split_domains_help"
+            android:defaultValue="youtube.com, youtu.be, googlevideo.com, ytimg.com, youtubei.googleapis.com, youtube-nocookie.com" />
+        <EditTextPreference android:key="pref_byedpi_split_regex_domains"
+            android:dependency="pref_byedpi_split_enabled" android:title="@string/byedpi_split_regex"
+            android:dialogMessage="@string/byedpi_split_regex_help" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/title_card_settings">
+
+        <SeekBarPreference
+            android:key="pref_profile_title_text_size"
+            android:title="@string/title_pref_profile_title_text_size"
+            android:summary="@string/summary_pref_profile_title_text_size"
+            android:max="26"
+            android:defaultValue="16"
+            app:min="10"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="false" />
+
+        <SeekBarPreference
+            android:key="pref_profile_details_text_size"
+            android:title="@string/title_pref_profile_details_text_size"
+            android:summary="@string/summary_pref_profile_details_text_size"
+            android:max="20"
+            android:defaultValue="11"
+            app:min="8"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="false" />
+
+        <SeekBarPreference
+            android:key="pref_profile_card_height"
+            android:title="@string/title_pref_profile_card_height"
+            android:summary="@string/summary_pref_profile_card_height"
+            android:max="24"
+            android:defaultValue="8"
+            app:min="0"
+            app:showSeekBarValue="true"
+            app:updatesContinuously="false" />
+
+        <Preference
+            android:key="pref_manage_buttons"
+            android:title="@string/title_manage_buttons"
+            android:summary="@string/summary_manage_buttons" />
+
+    </PreferenceCategory>
+
+<PreferenceCategory android:title="Динамические цвета">
+
+    <SwitchPreferenceCompat
+        android:key="pref_dynamic_colors_enabled"
+        android:title="Динамические цвета"
+        android:summary="Цвет фона и панелей берётся из обоев и темы телефона (Material You)"
+        android:defaultValue="true" />
+
+    <SwitchPreferenceCompat
+        android:key="pref_dynamic_colors_from_background"
+        android:title="Цвета панелей из кастомного фона"
+        android:summary="При включённом кастомном фоне панели окрашиваются в цвет картинки; фон остаётся картинкой"
+        android:defaultValue="true" />
+
+</PreferenceCategory>
+
 <PreferenceCategory android:title="Кастомный фон">
 
     <SwitchPreferenceCompat
@@ -71,6 +146,36 @@
         android:summary="Применится к фото и сохранится в файлах приложения"
         android:max="100"
         android:defaultValue="0"
+        app:min="0"
+        app:showSeekBarValue="true"
+        app:updatesContinuously="false" />
+
+</PreferenceCategory>
+
+<PreferenceCategory android:title="Прозрачные панели">
+
+    <SwitchPreferenceCompat
+        android:key="pref_panel_blur_enabled"
+        android:title="Включить блюр панелей"
+        android:summary="Панели со списком ключей, шапка, вкладки и нижняя панель становятся полупрозрачными, а фон приложения внутри них размывается"
+        android:defaultValue="false" />
+
+    <SeekBarPreference
+        android:key="pref_panel_blur_strength"
+        android:title="Сила блюра панелей"
+        android:summary="Насколько сильно размывается фон под панелями"
+        android:max="100"
+        android:defaultValue="70"
+        app:min="0"
+        app:showSeekBarValue="true"
+        app:updatesContinuously="false" />
+
+    <SeekBarPreference
+        android:key="pref_panel_transparency"
+        android:title="Прозрачность панелей"
+        android:summary="0 — панели непрозрачные, 100 — полностью прозрачные"
+        android:max="100"
+        android:defaultValue="40"
         app:min="0"
         app:showSeekBarValue="true"
         app:updatesContinuously="false" />
@@ -352,7 +457,7 @@
 <EditTextPreference
     android:inputType="number"
     android:key="pref_ping_threads"
-    android:summary="По умолчанию: ядра * 2"
+    android:summary="По умолчанию: ядра × 2; реальный пинг: максимум 12"
     android:title="Количество потоков пинг-теста" />
 
 <SwitchPreferenceCompat
@@ -360,6 +465,18 @@
     android:key="pref_auto_ping_after_start"
     android:summary="Автоматически запускать пинг-тест после успешного старта VPN"
     android:title="Автопинг после старта" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_ping_on_startup"
+            android:summary="@string/summary_pref_ping_on_startup"
+            android:title="@string/title_pref_ping_on_startup" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_update_sub_on_startup"
+            android:summary="@string/summary_pref_update_sub_on_startup"
+            android:title="@string/title_pref_update_sub_on_startup" />
 
         <SwitchPreferenceCompat
             android:key="pref_is_booted"
@@ -387,6 +504,26 @@
             android:key="pref_ip_api_url"
             android:summary="@string/summary_pref_ip_api_url"
             android:title="@string/title_pref_ip_api_url" />
+
+        <EditTextPreference
+            android:key="pref_geo_api_url"
+            android:summary="@string/summary_pref_geo_api_url"
+            android:title="@string/title_pref_geo_api_url" />
+
+        <Preference
+            android:key="pref_geo_api_pick"
+            android:title="@string/title_pref_geo_api_pick"
+            android:summary="@string/summary_pref_geo_api_pick" />
+
+        <Preference
+            android:key="pref_geo_api_test"
+            android:title="@string/title_pref_geo_api_test"
+            android:summary="@string/summary_pref_geo_api_test" />
+
+        <Preference
+            android:key="pref_manage_buttons_advanced"
+            android:title="@string/title_manage_buttons"
+            android:summary="@string/summary_manage_buttons" />
 
         <ListPreference
             android:defaultValue="VPN"

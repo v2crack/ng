@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Root is a plain FrameLayout so that the accent ring and the check mark can sit *outside* the
+  morphing card without being clipped by its rounded corners.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <!-- The morphing body. Content lives inside the card, so it always draws above the body:
+         a FloatingActionButton would cover its own children because of its elevation. -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/connect_body"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:clickable="true"
+        android:focusable="true"
+        app:cardBackgroundColor="@color/colorConnectIdle"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="6dp"
+        app:rippleColor="#33FFFFFF"
+        app:strokeWidth="0dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/connect_icon"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_connect_power" />
+
+            <ImageView
+                android:id="@+id/connect_check"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:alpha="0"
+                android:importantForAccessibility="no" />
+
+        </FrameLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Accent ring that sweeps while connecting -->
+    <ImageView
+        android:id="@+id/connect_ring"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center"
+        android:alpha="0"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_connect_progress_ring" />
+
+</FrameLayout>

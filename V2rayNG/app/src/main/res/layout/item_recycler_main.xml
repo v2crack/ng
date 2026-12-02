@@ -9,7 +9,7 @@
     android:layout_marginHorizontal="@dimen/padding_spacing_dp8"
     android:layout_marginVertical="@dimen/padding_spacing_dp4"
     app:cardCornerRadius="10dp"
-    app:cardBackgroundColor="#FF1C1B1F"
+    app:cardBackgroundColor="@android:color/transparent"
     app:cardElevation="0dp"
     app:cardPreventCornerOverlap="false">
 
@@ -34,224 +34,293 @@
             android:layout_height="wrap_content"
             android:clickable="true"
             android:focusable="true"
-            android:orientation="vertical"
+            android:foreground="?attr/selectableItemBackground"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:paddingStart="@dimen/padding_spacing_dp4"
             android:paddingTop="@dimen/padding_spacing_dp8"
             android:paddingEnd="@dimen/padding_spacing_dp4"
             android:paddingBottom="@dimen/padding_spacing_dp8">
 
-            <!-- Строка 1: Название + кнопки -->
+            <!-- Левая колонка: Название + Чипы -->
             <LinearLayout
-                android:layout_width="match_parent"
+                android:id="@+id/layout_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:layout_weight="1"
+                android:orientation="vertical"
                 android:gravity="center_vertical">
 
-                <TextView
-                    android:id="@+id/tv_name"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:maxLines="2"
-                    android:minLines="1"
-                    android:textAppearance="@style/TextAppearance.AppCompat.Subhead"
-                    android:paddingStart="@dimen/padding_spacing_dp4"
-                    android:paddingEnd="@dimen/padding_spacing_dp8" />
-
-                <!-- Кнопки -->
+                <!-- Строка 1: Название -->
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:id="@+id/layout_title_row"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                    <LinearLayout
-                        android:id="@+id/layout_upload"
-                        android:layout_width="wrap_content"
+                    <com.v2ray.ang.ui.widget.OutlinedTextView
+                        android:id="@+id/tv_name"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="@dimen/padding_spacing_dp4">
-
-                        <ImageView
-                            android:layout_width="@dimen/image_size_dp24"
-                            android:layout_height="@dimen/image_size_dp24"
-                            app:srcCompat="@drawable/ic_cloud_upload_24dp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/layout_share"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:contentDescription="@string/title_configuration_share"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="@dimen/padding_spacing_dp4">
-
-                        <ImageView
-                            android:layout_width="wrap_content"
-                            android:layout_height="@dimen/image_size_dp24"
-                            app:srcCompat="@drawable/ic_share_24dp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/layout_edit"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:contentDescription="@string/menu_item_edit_config"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="@dimen/padding_spacing_dp4">
-
-                        <ImageView
-                            android:layout_width="@dimen/image_size_dp24"
-                            android:layout_height="@dimen/image_size_dp24"
-                            app:srcCompat="@drawable/ic_edit_24dp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/layout_remove"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:contentDescription="@string/menu_item_del_config"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="@dimen/padding_spacing_dp4">
-
-                        <ImageView
-                            android:layout_width="@dimen/image_size_dp24"
-                            android:layout_height="@dimen/image_size_dp24"
-                            app:srcCompat="@drawable/ic_delete_24dp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/layout_more"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:contentDescription="@string/notification_action_more"
-                        android:focusable="true"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:padding="@dimen/padding_spacing_dp4">
-
-                        <ImageView
-                            android:layout_width="@dimen/image_size_dp24"
-                            android:layout_height="@dimen/image_size_dp24"
-                            app:srcCompat="@drawable/ic_more_vert_24dp" />
-                    </LinearLayout>
-
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:minLines="1"
+                        android:textAppearance="@style/TextAppearance.AppCompat.Subhead"
+                        android:paddingStart="@dimen/padding_spacing_dp4"
+                        android:paddingEnd="@dimen/padding_spacing_dp4" />
                 </LinearLayout>
+
+                <!-- Строка 2: Протокол + Адрес + Подписка + Пинг -->
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/layout_details"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="@dimen/padding_spacing_dp4"
+                    android:paddingTop="@dimen/padding_spacing_dp4"
+                    android:paddingEnd="@dimen/padding_spacing_dp4"
+                    android:paddingBottom="0dp">
+
+                    <com.v2ray.ang.ui.widget.OutlinedTextView
+                        android:id="@+id/tv_type"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:lines="1"
+                        android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                        android:textColor="@color/colorConfigType"
+                        android:textSize="11sp"
+                        android:background="@drawable/bg_rounded"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="2dp"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        tools:text="VLESS" />
+
+                    <com.v2ray.ang.ui.widget.OutlinedTextView
+                        android:id="@+id/tv_statistics"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:lines="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                        android:textSize="11sp"
+                        android:layout_marginStart="@dimen/padding_spacing_dp8"
+                        android:layout_marginEnd="@dimen/padding_spacing_dp8"
+                        android:background="@drawable/bg_rounded"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="2dp"
+                        app:layout_constraintStart_toEndOf="@id/tv_type"
+                        app:layout_constraintEnd_toStartOf="@id/layout_subscription"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintWidth_default="spread"
+                        app:layout_constraintHorizontal_weight="1"
+                        tools:text="192.168.1.1:443" />
+
+                    <!-- Подписка -->
+                    <LinearLayout
+                        android:id="@+id/layout_subscription"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginEnd="@dimen/padding_spacing_dp8"
+                        app:layout_constraintEnd_toStartOf="@id/tv_geo"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent">
+
+                        <androidx.constraintlayout.widget.ConstraintLayout
+                            android:layout_width="@dimen/image_size_dp24"
+                            android:layout_height="@dimen/image_size_dp24"
+                            android:background="@drawable/ic_circle">
+
+                            <com.v2ray.ang.ui.widget.OutlinedTextView
+                                android:id="@+id/tv_subscription"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                                android:textSize="11sp"
+                                android:visibility="gone"
+                                app:layout_constraintBottom_toBottomOf="parent"
+                                app:layout_constraintEnd_toEndOf="parent"
+                                app:layout_constraintStart_toStartOf="parent"
+                                app:layout_constraintTop_toTopOf="parent" />
+                        </androidx.constraintlayout.widget.ConstraintLayout>
+                    </LinearLayout>
+
+                    <!-- Гео: флаг страны + двухбуквенный код, слева от пинга -->
+                    <com.v2ray.ang.ui.widget.OutlinedTextView
+                        android:id="@+id/tv_geo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:lines="1"
+                        android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                        android:textSize="11sp"
+                        android:layout_marginEnd="@dimen/padding_spacing_dp4"
+                        android:background="@drawable/bg_rounded"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="2dp"
+                        app:layout_constraintEnd_toStartOf="@id/tv_test_result"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        tools:text="🇩🇪 DE" />
+
+                    <!-- Пинг -->
+                    <TextView
+                        android:id="@+id/tv_test_result"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:lines="1"
+                        android:textAppearance="@style/TextAppearance.AppCompat.Small"
+                        android:textColor="@color/colorPing"
+                        android:textSize="11sp"
+                        android:background="@drawable/bg_rounded"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="2dp"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        tools:text="214ms" />
+
+                </androidx.constraintlayout.widget.ConstraintLayout>
 
             </LinearLayout>
 
-            <!-- Строка 2: Протокол + Адрес + Подписка + Пинг -->
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:layout_width="match_parent"
+            <!-- Кнопки: по умолчанию вертикально справа -->
+            <LinearLayout
+                android:id="@+id/layout_buttons"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="@dimen/padding_spacing_dp4"
-                android:paddingTop="@dimen/padding_spacing_dp4"
-                android:paddingEnd="@dimen/padding_spacing_dp4"
-                android:paddingBottom="0dp">
+                android:gravity="center"
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tv_type"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:lines="1"
-                    android:textAppearance="@style/TextAppearance.AppCompat.Small"
-                    android:textColor="@color/colorConfigType"
-                    android:textSize="11sp"
-                    android:background="@drawable/bg_rounded"
-                    android:paddingHorizontal="6dp"
-                    android:paddingVertical="2dp"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    tools:text="VLESS" />
-
-                <TextView
-                    android:id="@+id/tv_statistics"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:lines="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textAppearance="@style/TextAppearance.AppCompat.Small"
-                    android:textSize="11sp"
-                    android:layout_marginStart="@dimen/padding_spacing_dp8"
-                    android:layout_marginEnd="@dimen/padding_spacing_dp8"
-                    android:background="@drawable/bg_rounded"
-                    android:paddingHorizontal="6dp"
-                    android:paddingVertical="2dp"
-                    app:layout_constraintStart_toEndOf="@id/tv_type"
-                    app:layout_constraintEnd_toStartOf="@id/layout_subscription"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintWidth_default="spread"
-                    app:layout_constraintHorizontal_weight="1"
-                    tools:text="192.168.1.1:443" />
-
-                <!-- Подписка -->
                 <LinearLayout
-                    android:id="@+id/layout_subscription"
+                    android:id="@+id/layout_pin"
+                    android:contentDescription="@string/profile_favorite"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginEnd="@dimen/padding_spacing_dp8"
-                    app:layout_constraintEnd_toStartOf="@id/tv_test_result"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent">
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/padding_spacing_dp4">
 
-                    <androidx.constraintlayout.widget.ConstraintLayout
+                    <ImageView
+                        android:id="@+id/iv_pin"
                         android:layout_width="@dimen/image_size_dp24"
                         android:layout_height="@dimen/image_size_dp24"
-                        android:background="@drawable/ic_circle">
-
-                        <TextView
-                            android:id="@+id/tv_subscription"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.AppCompat.Small"
-                            android:textSize="11sp"
-                            android:visibility="gone"
-                            app:layout_constraintBottom_toBottomOf="parent"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toTopOf="parent" />
-                    </androidx.constraintlayout.widget.ConstraintLayout>
+                        app:srcCompat="@drawable/ic_favorite_border_24dp" />
                 </LinearLayout>
 
-                <!-- Пинг -->
-                <TextView
-                    android:id="@+id/tv_test_result"
+                <LinearLayout
+                    android:id="@+id/layout_geo"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true" android:focusable="true" android:gravity="center"
+                    android:contentDescription="@string/title_check_locations" android:padding="@dimen/padding_spacing_dp4">
+                    <ImageView android:id="@+id/iv_geo" android:layout_width="24dp" android:layout_height="24dp"
+                        app:srcCompat="@drawable/ic_location_pin_24dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layout_whois"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:lines="1"
-                    android:textAppearance="@style/TextAppearance.AppCompat.Small"
-                    android:textColor="@color/colorPing"
-                    android:textSize="11sp"
-                    android:background="@drawable/bg_rounded"
-                    android:paddingHorizontal="6dp"
-                    android:paddingVertical="2dp"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    tools:text="214ms" />
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/title_whois"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/padding_spacing_dp4">
 
-            </androidx.constraintlayout.widget.ConstraintLayout>
+                    <ImageView
+                        android:id="@+id/iv_whois"
+                        android:layout_width="@dimen/image_size_dp24"
+                        android:layout_height="@dimen/image_size_dp24"
+                        app:srcCompat="@drawable/ic_globe_24dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layout_share"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/title_configuration_share"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/padding_spacing_dp4">
+
+                    <ImageView
+                        android:id="@+id/iv_share"
+                        android:layout_width="@dimen/image_size_dp24"
+                        android:layout_height="@dimen/image_size_dp24"
+                        app:srcCompat="@drawable/ic_share_24dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layout_edit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/menu_item_edit_config"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/padding_spacing_dp4">
+
+                    <ImageView
+                        android:id="@+id/iv_edit"
+                        android:layout_width="@dimen/image_size_dp24"
+                        android:layout_height="@dimen/image_size_dp24"
+                        app:srcCompat="@drawable/ic_edit_24dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layout_remove"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/menu_item_del_config"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/padding_spacing_dp4">
+
+                    <ImageView
+                        android:id="@+id/iv_remove"
+                        android:layout_width="@dimen/image_size_dp24"
+                        android:layout_height="@dimen/image_size_dp24"
+                        app:srcCompat="@drawable/ic_delete_24dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layout_more"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/notification_action_more"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/padding_spacing_dp4">
+
+                    <ImageView
+                        android:id="@+id/iv_more"
+                        android:layout_width="@dimen/image_size_dp24"
+                        android:layout_height="@dimen/image_size_dp24"
+                        app:srcCompat="@drawable/ic_more_vert_24dp" />
+                </LinearLayout>
+
+            </LinearLayout>
 
         </LinearLayout>
 

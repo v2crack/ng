@@ -1,0 +1,4 @@
+{
+  global: Java_com_v2ray_ang_service_ByeDpiHevNative_*;
+  local: *;
+};

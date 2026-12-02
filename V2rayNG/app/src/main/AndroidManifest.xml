@@ -70,6 +70,7 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <activity android:name=".ui.WelcomeActivity" android:exported="false" />
         <activity
             android:name=".ui.ServerActivity"
             android:exported="false"
@@ -84,6 +85,9 @@
             android:windowSoftInputMode="stateUnchanged" />
         <activity
             android:name=".ui.SettingsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.ButtonsManageActivity"
             android:exported="false" />
         <activity
             android:name=".ui.PerAppProxyActivity"
@@ -173,6 +177,21 @@
         </service>
 
         <service
+            android:name=".service.ByeDpiVpnService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:process=":ByeDpiVpn"
+            tools:ignore="VpnServicePolicy">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false" />
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="vpn" />
+        </service>
+
+        <service
             android:name=".service.V2RayProxyOnlyService"
             android:exported="false"
             android:foregroundServiceType="specialUse"
@@ -183,10 +202,35 @@
                 android:value="proxy" />
         </service>
 
+        <!-- Bound by the foreground VPN: never share HEV native state with Go/Xray. -->
+        <service
+            android:name=".service.HevTunnelService"
+            android:exported="false"
+            android:process=":HevTunnel" />
+
+        <service android:name=".service.PingProbe0Service" android:exported="false" android:process=":PingWorker0" />
+        <service android:name=".service.PingProbe1Service" android:exported="false" android:process=":PingWorker1" />
+        <service android:name=".service.PingProbe2Service" android:exported="false" android:process=":PingWorker2" />
+        <service android:name=".service.PingProbe3Service" android:exported="false" android:process=":PingWorker3" />
+        <service android:name=".service.PingProbe4Service" android:exported="false" android:process=":PingWorker4" />
+        <service android:name=".service.PingProbe5Service" android:exported="false" android:process=":PingWorker5" />
+        <service android:name=".service.PingProbe6Service" android:exported="false" android:process=":PingWorker6" />
+        <service android:name=".service.PingProbe7Service" android:exported="false" android:process=":PingWorker7" />
+        <service android:name=".service.PingProbe8Service" android:exported="false" android:process=":PingWorker8" />
+        <service android:name=".service.PingProbe9Service" android:exported="false" android:process=":PingWorker9" />
+        <service android:name=".service.PingProbe10Service" android:exported="false" android:process=":PingWorker10" />
+        <service android:name=".service.PingProbe11Service" android:exported="false" android:process=":PingWorker11" />
+
+        <!-- One strategy probe per process: the native proxy is started here and dies with it. -->
+        <service
+            android:name=".service.ByeDpiProbeService"
+            android:exported="false"
+            android:process=":ByeDpiProbe" />
+
         <service
             android:name=".service.V2RayTestService"
             android:exported="false"
-            android:process=":RunSoLibV2RayDaemon" />
+            android:process=":TestService" />
 
         <receiver
             android:name=".receiver.WidgetProvider"
@@ -215,7 +259,7 @@
             android:exported="true"
             android:foregroundServiceType="specialUse"
             android:icon="@drawable/ic_stat_name"
-            android:label="@string/app_tile_name"
+            android:label="@string/quick_settings_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:process=":RunSoLibV2RayDaemon">
             <intent-filter>

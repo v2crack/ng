@@ -72,29 +72,19 @@ class SubSettingActivity : BaseActivity() {
         }
 
         R.id.sub_update -> {
-            showLoading()
-
-            lifecycleScope.launch(Dispatchers.IO) {
-                val result = AngConfigManager.updateConfigViaSubAll()
-                delay(500L)
-                launch(Dispatchers.Main) {
-                    if (result.successCount + result.failureCount + result.skipCount == 0) {
-                        toast(R.string.title_update_subscription_no_subscription)
-                    } else if (result.successCount > 0 && result.failureCount + result.skipCount == 0) {
-                        toast(getString(R.string.title_update_config_count, result.configCount))
-                    } else {
-                        toast(
-                            getString(
-                                R.string.title_update_subscription_result,
-                                result.configCount, result.successCount, result.failureCount, result.skipCount
-                            )
-                        )
-                    }
-                    hideLoading()
-                    refreshData()
+            SubscriptionUpdateDialog.show(this, { cancellation ->
+                AngConfigManager.updateConfigViaSubAll(cancellation)
+            }, onCancelled = { refreshData() }) { result ->
+                if (result.successCount + result.failureCount + result.skipCount == 0) {
+                    toast(R.string.title_update_subscription_no_subscription)
+                } else if (result.successCount > 0 && result.failureCount + result.skipCount == 0) {
+                    toast(getString(R.string.title_update_config_count, result.configCount))
+                } else {
+                    toast(getString(R.string.title_update_subscription_result,
+                        result.configCount, result.successCount, result.failureCount, result.skipCount))
                 }
+                refreshData()
             }
-
             true
         }
 

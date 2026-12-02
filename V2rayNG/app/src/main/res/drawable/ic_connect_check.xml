@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check mark that draws itself in, used when the connect button turns "connected". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:name="check"
+        android:pathData="M4.9,12.6 L9.7,17.2 L19.1,7.3"
+        android:strokeColor="@color/colorConnectIcon"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+</vector>

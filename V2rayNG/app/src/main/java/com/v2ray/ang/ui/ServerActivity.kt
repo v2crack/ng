@@ -88,6 +88,14 @@ class ServerActivity : BaseActivity() {
         resources.getStringArray(R.array.ech_force_query_value)
     }
 
+    private companion object {
+        /** SSH listens on 22 unless the share link says otherwise. */
+        const val SSH_DEFAULT_PORT = 22
+
+        /** Cloudflare WARP's WireGuard endpoint listens on 2408. */
+        const val WARP_DEFAULT_PORT = 2408
+    }
+
 
     // Kotlin synthetics was used, but since it is removed in 1.8. We switch to old manual approach.
     // We don't use AndroidViewBinding because, it is better to share similar logics for different
@@ -127,6 +135,16 @@ class ServerActivity : BaseActivity() {
     private val et_reserved1: EditText? by lazy { findViewById(R.id.et_reserved1) }
     private val et_local_address: EditText? by lazy { findViewById(R.id.et_local_address) }
     private val et_local_mtu: EditText? by lazy { findViewById(R.id.et_local_mtu) }
+    private val layout_awg: LinearLayout? by lazy { findViewById(R.id.layout_awg) }
+    private val et_awg_jc: EditText? by lazy { findViewById(R.id.et_awg_jc) }
+    private val et_awg_jmin: EditText? by lazy { findViewById(R.id.et_awg_jmin) }
+    private val et_awg_jmax: EditText? by lazy { findViewById(R.id.et_awg_jmax) }
+    private val et_awg_s1: EditText? by lazy { findViewById(R.id.et_awg_s1) }
+    private val et_awg_s2: EditText? by lazy { findViewById(R.id.et_awg_s2) }
+    private val et_awg_h1: EditText? by lazy { findViewById(R.id.et_awg_h1) }
+    private val et_awg_h2: EditText? by lazy { findViewById(R.id.et_awg_h2) }
+    private val et_awg_h3: EditText? by lazy { findViewById(R.id.et_awg_h3) }
+    private val et_awg_h4: EditText? by lazy { findViewById(R.id.et_awg_h4) }
     private val et_obfs_password: EditText? by lazy { findViewById(R.id.et_obfs_password) }
     private val et_port_hop: EditText? by lazy { findViewById(R.id.et_port_hop) }
     private val et_port_hop_interval: EditText? by lazy { findViewById(R.id.et_port_hop_interval) }
@@ -157,6 +175,8 @@ class ServerActivity : BaseActivity() {
             EConfigType.TROJAN -> R.layout.activity_server_trojan
             EConfigType.WIREGUARD -> R.layout.activity_server_wireguard
             EConfigType.HYSTERIA2 -> R.layout.activity_server_hysteria2
+            EConfigType.AMNEZIAWG, EConfigType.WARP, EConfigType.QWDTT -> R.layout.activity_server_wireguard
+            EConfigType.SSH -> R.layout.activity_server_socks
             EConfigType.POLICYGROUP -> null
             else -> null
         } ?: return
@@ -349,13 +369,19 @@ class ServerActivity : BaseActivity() {
 
         if (config.configType == EConfigType.SOCKS || config.configType == EConfigType.HTTP) {
             et_security?.text = Utils.getEditable(config.username.orEmpty())
+        } else if (config.configType == EConfigType.SSH) {
+            et_security?.text = Utils.getEditable(config.username.orEmpty())
         } else if (config.configType == EConfigType.VLESS) {
             et_security?.text = Utils.getEditable(config.method.orEmpty())
             val flow = Utils.arrayFind(flows, config.flow.orEmpty())
             if (flow >= 0) {
                 sp_flow?.setSelection(flow)
             }
-        } else if (config.configType == EConfigType.WIREGUARD) {
+        } else if (config.configType == EConfigType.WIREGUARD
+            || config.configType == EConfigType.AMNEZIAWG
+            || config.configType == EConfigType.WARP
+            || config.configType == EConfigType.QWDTT
+        ) {
             et_id.text = Utils.getEditable(config.secretKey.orEmpty())
             et_public_key?.text = Utils.getEditable(config.publicKey.orEmpty())
             et_preshared_key?.visibility = View.VISIBLE
@@ -365,6 +391,19 @@ class ServerActivity : BaseActivity() {
                 config.localAddress ?: WIREGUARD_LOCAL_ADDRESS_V4
             )
             et_local_mtu?.text = Utils.getEditable(config.mtu?.toString() ?: WIREGUARD_LOCAL_MTU)
+
+            // Obfuscation parameters exist only on AMNEZIAWG profiles
+            val isAwg = config.configType == EConfigType.AMNEZIAWG
+            layout_awg?.visibility = if (isAwg) View.VISIBLE else View.GONE
+            et_awg_jc?.text = Utils.getEditable(config.awgJc?.toString().orEmpty())
+            et_awg_jmin?.text = Utils.getEditable(config.awgJmin?.toString().orEmpty())
+            et_awg_jmax?.text = Utils.getEditable(config.awgJmax?.toString().orEmpty())
+            et_awg_s1?.text = Utils.getEditable(config.awgS1?.toString().orEmpty())
+            et_awg_s2?.text = Utils.getEditable(config.awgS2?.toString().orEmpty())
+            et_awg_h1?.text = Utils.getEditable(config.awgH1.orEmpty())
+            et_awg_h2?.text = Utils.getEditable(config.awgH2.orEmpty())
+            et_awg_h3?.text = Utils.getEditable(config.awgH3.orEmpty())
+            et_awg_h4?.text = Utils.getEditable(config.awgH4.orEmpty())
         } else if (config.configType == EConfigType.HYSTERIA2) {
             et_obfs_password?.text = Utils.getEditable(config.obfsPassword)
             et_port_hop?.text = Utils.getEditable(config.portHopping)
@@ -423,7 +462,13 @@ class ServerActivity : BaseActivity() {
     private fun clearServer(): Boolean {
         et_remarks.text = null
         et_address.text = null
-        et_port.text = Utils.getEditable(DEFAULT_PORT.toString())
+        et_port.text = Utils.getEditable(
+            when (createConfigType) {
+                EConfigType.SSH -> SSH_DEFAULT_PORT.toString()
+                EConfigType.WARP -> WARP_DEFAULT_PORT.toString()
+                else -> DEFAULT_PORT.toString()
+            }
+        )
         et_id.text = null
         sp_security?.setSelection(0)
         sp_network?.setSelection(0)
@@ -440,7 +485,10 @@ class ServerActivity : BaseActivity() {
         et_public_key?.text = null
         et_reserved1?.text = Utils.getEditable("0,0,0")
         et_local_address?.text =
-            Utils.getEditable(WIREGUARD_LOCAL_ADDRESS_V4)
+            Utils.getEditable(
+                if (createConfigType == EConfigType.WARP) "172.16.0.2/32"
+                else WIREGUARD_LOCAL_ADDRESS_V4
+            )
         et_local_mtu?.text = Utils.getEditable(WIREGUARD_LOCAL_MTU)
         return true
     }
@@ -467,6 +515,7 @@ class ServerActivity : BaseActivity() {
             MmkvManager.decodeServerConfig(editGuid) ?: ProfileItem.create(createConfigType)
         if (config.configType != EConfigType.SOCKS
             && config.configType != EConfigType.HTTP
+            && config.configType != EConfigType.SSH
             && TextUtils.isEmpty(et_id.text.toString())
         ) {
             if (config.configType == EConfigType.TROJAN
@@ -532,14 +581,32 @@ class ServerActivity : BaseActivity() {
             if (!TextUtils.isEmpty(et_security?.text) || !TextUtils.isEmpty(et_id.text)) {
                 config.username = et_security?.text.toString().trim()
             }
+        } else if (config.configType == EConfigType.SSH) {
+            config.username = et_security?.text.toString().trim()
         } else if (config.configType == EConfigType.TROJAN) {
-        } else if (config.configType == EConfigType.WIREGUARD) {
+        } else if (config.configType == EConfigType.WIREGUARD
+            || config.configType == EConfigType.AMNEZIAWG
+            || config.configType == EConfigType.WARP
+            || config.configType == EConfigType.QWDTT
+        ) {
             config.secretKey = et_id.text.toString().trim()
             config.publicKey = et_public_key?.text.toString().trim()
             config.preSharedKey = et_preshared_key?.text.toString().trim()
             config.reserved = et_reserved1?.text.toString().trim()
             config.localAddress = et_local_address?.text.toString().trim()
             config.mtu = Utils.parseInt(et_local_mtu?.text.toString())
+
+            if (config.configType == EConfigType.AMNEZIAWG) {
+                config.awgJc = Utils.parseInt(et_awg_jc?.text.toString()).takeIf { it > 0 }
+                config.awgJmin = Utils.parseInt(et_awg_jmin?.text.toString()).takeIf { it > 0 }
+                config.awgJmax = Utils.parseInt(et_awg_jmax?.text.toString()).takeIf { it > 0 }
+                config.awgS1 = Utils.parseInt(et_awg_s1?.text.toString()).takeIf { it > 0 }
+                config.awgS2 = Utils.parseInt(et_awg_s2?.text.toString()).takeIf { it > 0 }
+                config.awgH1 = et_awg_h1?.text.toString().trim().takeIf { it.isNotEmpty() }
+                config.awgH2 = et_awg_h2?.text.toString().trim().takeIf { it.isNotEmpty() }
+                config.awgH3 = et_awg_h3?.text.toString().trim().takeIf { it.isNotEmpty() }
+                config.awgH4 = et_awg_h4?.text.toString().trim().takeIf { it.isNotEmpty() }
+            }
         } else if (config.configType == EConfigType.HYSTERIA2) {
             config.obfsPassword = et_obfs_password?.text?.toString()
             config.portHopping = et_port_hop?.text?.toString()

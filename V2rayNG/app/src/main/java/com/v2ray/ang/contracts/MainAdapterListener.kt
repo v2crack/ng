@@ -10,6 +10,10 @@ interface MainAdapterListener : BaseAdapterListener {
 
     fun onShare(guid: String, profile: ProfileItem, position: Int, more: Boolean)
 
-    fun onUpload(guid: String, position: Int)  // ДОБАВИТЬ ЭТУ СТРОКУ
+    fun onPin(guid: String, position: Int) { }
+
+    fun onGeo(guid: String, position: Int) { }
+
+    fun onWhois(guid: String, position: Int) { }
 
 }
